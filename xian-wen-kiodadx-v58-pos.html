@@ -1,0 +1,2150 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>先聞きオーダーDX（ハンディ版）</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f3f6f8;
+        --surface: #ffffff;
+        --surface-2: #e8eff3;
+        --ink: #10233a;
+        --ink-2: #5b6b7c;
+        --line: #d3dee6;
+        --accent: #0e7c86;
+        --accent-ink: #ffffff;
+        --accent-soft: #e0f2f3;
+        --in: #0e7490;
+        --in-soft: #e0f2f7;
+        --to: #c2410c;
+        --to-soft: #fdeadd;
+        --done: #15803d;
+        --danger: #b91c1c;
+        --danger-soft: #fde8e8;
+        --shadow: 0 1px 3px rgba(11, 42, 74, 0.08), 0 4px 14px rgba(11, 42, 74, 0.07);
+        --radius: 14px;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0a1622;
+          --surface: #122335;
+          --surface-2: #1a3047;
+          --ink: #eef4f8;
+          --ink-2: #a7b8c6;
+          --line: #27405a;
+          --accent: #2bb3bd;
+          --accent-ink: #ffffff;
+          --accent-soft: #123a42;
+          --in: #38b6d3;
+          --in-soft: #12333d;
+          --to: #fb923c;
+          --to-soft: #40220f;
+          --done: #22c55e;
+          --danger: #f87171;
+          --danger-soft: #401818;
+          --shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 4px 14px rgba(0, 0, 0, 0.35);
+        }
+      }
+      * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN",
+          "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+        font-size: 16px;
+        line-height: 1.5;
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: none;
+        cursor: pointer;
+        min-height: 44px;
+        touch-action: manipulation;
+      }
+      button:focus-visible, textarea:focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .wrap { max-width: 620px; margin: 0 auto; padding: 0 14px 120px; }
+
+      /* ---------- top tabs ---------- */
+      .tabs {
+        position: sticky; top: 0; z-index: 20;
+        display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+        padding: 12px 0 10px;
+        background: var(--bg);
+      }
+      .tab {
+        display: flex; align-items: center; justify-content: center; gap: 8px;
+        padding: 12px 8px;
+        font-size: 17px; font-weight: 700;
+        background: var(--surface); color: var(--ink-2);
+        border: 2px solid var(--line); border-radius: var(--radius);
+      }
+      .tab[aria-current="page"] {
+        background: linear-gradient(135deg, #0b2a4a, #0e7c86); color: #ffffff; border-color: transparent;
+      }
+      .tab .count {
+        min-width: 28px; padding: 1px 8px;
+        font-size: 15px; font-variant-numeric: tabular-nums;
+        background: var(--accent); color: var(--accent-ink);
+        border-radius: 999px; text-align: center;
+      }
+
+      /* ---------- sync bar ---------- */
+      .sync-bar {
+        display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px;
+        padding: 10px 14px; margin-bottom: 12px;
+        background: var(--surface); border: 1px solid var(--line);
+        border-radius: var(--radius); box-shadow: var(--shadow);
+        font-size: 14px;
+      }
+      .sync-status { display: inline-flex; align-items: center; gap: 7px; font-weight: 800; }
+      .sync-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+      .sync-dot.online { background: var(--done); }
+      .sync-dot.offline { background: var(--danger); }
+      .sync-room { color: var(--ink-2); font-weight: 700; }
+      .sync-room strong {
+        color: var(--ink); font-size: 16px; letter-spacing: 0.06em;
+        font-variant-numeric: tabular-nums; user-select: all; -webkit-user-select: all;
+      }
+      .sync-bar > button {
+        padding: 6px 12px; min-height: 40px;
+        font-size: 13px; font-weight: 700;
+        background: var(--surface-2); border: 2px solid var(--line); border-radius: 10px;
+      }
+      .sync-bar > button:first-of-type { margin-left: auto; }
+      .join-row { display: flex; gap: 8px; width: 100%; }
+      .join-row input {
+        flex: 1; min-width: 0; min-height: 48px; padding: 10px 14px;
+        font: inherit; font-size: 16px; color: var(--ink);
+        background: var(--bg); border: 2px solid var(--line); border-radius: 10px;
+      }
+      .join-row button {
+        padding: 10px 16px; min-height: 48px; flex-shrink: 0;
+        font-size: 15px; font-weight: 800;
+        background: var(--accent); color: var(--accent-ink); border-radius: 10px;
+      }
+      .sync-note { width: 100%; margin: 0; font-size: 12px; color: var(--ink-2); }
+
+      /* ---------- sound bar ---------- */
+      .sound-bar {
+        display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px;
+        padding: 10px 14px; margin-bottom: 12px;
+        background: var(--surface); border: 1px solid var(--line);
+        border-radius: var(--radius); box-shadow: var(--shadow);
+        font-size: 14px;
+      }
+      .sound-bar > button {
+        padding: 8px 16px; min-height: 44px;
+        font-size: 15px; font-weight: 800;
+        background: var(--surface-2); border: 2px solid var(--line); border-radius: 10px;
+      }
+      .sound-bar > button:first-of-type { margin-left: auto; }
+      #sound-toggle[aria-pressed="true"] {
+        background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
+      }
+      .sound-note { width: 100%; margin: 0; font-size: 12px; color: var(--ink-2); }
+
+      .steps {
+        display: flex; align-items: center; gap: 8px;
+        margin: 4px 2px 14px; font-size: 14px; font-weight: 700; color: var(--ink-2);
+      }
+      .steps .on { color: var(--ink); }
+      .steps .dot {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 24px; height: 24px; border-radius: 50%;
+        background: var(--surface-2); color: var(--ink-2); font-size: 13px;
+      }
+      .steps .on .dot { background: var(--accent); color: var(--accent-ink); }
+      .steps .arrow { color: var(--line); }
+
+      .edit-banner {
+        display: none; align-items: center; gap: 10px;
+        margin-bottom: 12px; padding: 10px 14px;
+        background: var(--accent-soft); border: 2px solid var(--accent);
+        border-radius: var(--radius); font-weight: 700;
+      }
+      .edit-banner.show { display: flex; }
+      .edit-banner button {
+        margin-left: auto; padding: 6px 14px; min-height: 40px;
+        background: var(--surface); border: 2px solid var(--line);
+        border-radius: 10px; font-weight: 700;
+      }
+
+      section.card {
+        background: var(--surface); border: 1px solid var(--line);
+        border-radius: var(--radius); box-shadow: var(--shadow);
+        padding: 16px; margin-bottom: 14px;
+      }
+      .card h2 { margin: 0 0 12px; font-size: 16px; font-weight: 800; }
+      .card h2 .hint { font-size: 13px; font-weight: 600; color: var(--ink-2); margin-left: 8px; }
+
+      /* ---------- IN / TO ---------- */
+      .into { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .into button {
+        padding: 16px 8px; border-radius: var(--radius);
+        border: 3px solid var(--line); background: var(--surface);
+        font-weight: 800; line-height: 1.25;
+      }
+      .into .big { display: block; font-size: 30px; letter-spacing: 0.04em; }
+      .into .small { display: block; font-size: 14px; color: var(--ink-2); margin-top: 2px; }
+      .into button[data-type="IN"][aria-pressed="true"] {
+        background: var(--in-soft); border-color: var(--in); color: var(--in);
+      }
+      .into button[data-type="IN"][aria-pressed="true"] .small { color: var(--in); }
+      .into button[data-type="TO"][aria-pressed="true"] {
+        background: var(--to-soft); border-color: var(--to); color: var(--to);
+      }
+      .into button[data-type="TO"][aria-pressed="true"] .small { color: var(--to); }
+      .into.error button { border-color: var(--danger); }
+
+      /* ---------- menu textarea ---------- */
+      textarea#menu {
+        width: 100%; min-height: 148px; resize: vertical;
+        padding: 14px; font: inherit; font-size: 18px; line-height: 1.65;
+        color: var(--ink); background: var(--bg);
+        border: 2px solid var(--line); border-radius: var(--radius);
+      }
+      textarea#menu::placeholder { color: var(--ink-2); font-size: 16px; }
+      textarea#menu.error { border-color: var(--danger); }
+      .menu-tools { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; margin-top: 8px; }
+      .quick-wrap { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+      /* one blank line between size/temp keys and count keys, against mis-taps */
+      .quick-wrap .quick-keys + .quick-keys { margin-top: 30px; }
+      .menu-tools button {
+        padding: 6px 12px; min-height: 44px;
+        font-size: 14px; font-weight: 700; color: var(--ink-2);
+        border: 2px solid var(--line); border-radius: 10px; background: var(--surface);
+        white-space: nowrap;
+      }
+      .quick-keys { display: flex; gap: 6px; min-width: 0; }
+      .quick-keys button {
+        padding: 6px 10px; min-width: 40px;
+        font-size: 15px; font-weight: 800; color: var(--ink);
+        background: var(--accent-soft); border-color: var(--accent);
+        user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+      }
+      .quick-keys button:active { background: var(--accent); color: var(--accent-ink); }
+      #menu-clear { flex-shrink: 0; }
+      /* collapsible option keys: one toggle, panel only when needed */
+      .opt-toggle {
+        width: 100%; margin-top: 10px; padding: 8px 12px; min-height: 44px;
+        font-size: 15px; font-weight: 800; color: #b71c1c;
+        background: var(--surface); border: 2px dashed #d32f2f; border-radius: 10px;
+      }
+      .opt-panel {
+        display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px;
+      }
+      .opt-panel button {
+        padding: 10px 4px; min-height: 48px;
+        font-size: 15px; font-weight: 800; color: #b71c1c;
+        background: #fdecea; border: 2px solid #d32f2f; border-radius: 10px;
+        user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+      }
+      .opt-panel button:active { background: #d32f2f; color: #fff; }
+      @media (max-width: 380px) {
+        .quick-keys button { padding: 6px 7px; min-width: 34px; font-size: 14px; }
+        .menu-tools button { padding: 6px 8px; font-size: 13px; }
+      }
+
+      /* ---------- presets ---------- */
+      .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .preset {
+        padding: 14px 8px; min-height: 56px;
+        font-size: 17px; font-weight: 700;
+        background: var(--surface-2); border: 2px solid var(--line);
+        border-radius: var(--radius);
+        user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+        touch-action: pan-y;
+      }
+      .preset:active { background: var(--accent-soft); border-color: var(--accent); }
+      .preset.wide { grid-column: 1 / -1; }
+      .preset-sep {
+        display: flex; align-items: center; gap: 12px;
+        margin: 16px 0; color: var(--ink-2); font-size: 12px; font-weight: 700;
+      }
+      .preset-sep::before, .preset-sep::after {
+        content: ""; flex: 1; border-top: 2px dashed var(--line);
+      }
+
+      .error-msg {
+        display: none; margin: 0 2px 12px; padding: 12px 14px;
+        background: var(--danger-soft); color: var(--danger);
+        border-radius: var(--radius); font-weight: 700;
+      }
+      .error-msg.show { display: block; }
+
+      /* ---------- choice chips (page 2) ---------- */
+      .choices { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
+      .choice {
+        grid-column: span 2; padding: 12px 6px; min-height: 52px;
+        font-size: 15px; font-weight: 700; white-space: nowrap;
+        background: var(--surface-2); border: 3px solid var(--line);
+        border-radius: var(--radius);
+      }
+      .choice[aria-pressed="true"] {
+        background: var(--ink); border-color: var(--ink); color: var(--bg);
+      }
+      .choices.cols-2 .choice { grid-column: span 3; }
+      .choices.cols-1 .choice { grid-column: span 6; }
+      section.card.error { border-color: var(--danger); box-shadow: 0 0 0 3px var(--danger-soft); }
+      .pay-group-label {
+        margin: 16px 0 8px; font-size: 13px; font-weight: 800; color: var(--ink-2);
+      }
+      .pay-group-label:first-child { margin-top: 0; }
+      @media (max-width: 380px) { .choice { font-size: 14px; } }
+      #view-step2 section.card { padding: 13px 16px; margin-bottom: 10px; }
+      #view-step2 .card h2 { margin-bottom: 9px; }
+      .choices.five .choice:nth-child(4),
+      .choices.five .choice:nth-child(5) { grid-column: span 3; }
+
+      /* ---------- summary ---------- */
+      .summary-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+      .badge {
+        display: inline-block; padding: 3px 14px; border-radius: 999px;
+        font-weight: 800; font-size: 16px; letter-spacing: 0.03em;
+        white-space: nowrap; flex-shrink: 0;
+      }
+      .badge.in { background: var(--in); color: #fff; }
+      .badge.to { background: var(--to); color: #fff; }
+      .badge.printed { background: #2e7d32; color: #fff; }
+      .badge.dup { background: #c62828; color: #fff; }
+      .order.printed { position: relative; overflow: hidden; }
+      .order.printed > * { opacity: 0.32; filter: grayscale(0.85); }
+      .order.printed::after {
+        content: "出力済";
+        position: absolute; left: 50%; top: 50%;
+        transform: translate(-50%, -50%) rotate(-12deg);
+        font-size: 72px; font-weight: 900; letter-spacing: 0.1em;
+        color: rgba(198, 40, 40, 0.55);
+        white-space: nowrap; pointer-events: none; z-index: 2;
+      }
+      @media (prefers-color-scheme: dark) {
+        .badge.in, .badge.to { color: #16130f; }
+      }
+      .summary-num { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+      .summary-menu { margin: 0; font-size: 19px; font-weight: 600; white-space: pre-wrap; word-break: break-word; }
+      .summary-note { margin: 10px 0 0; font-size: 12px; color: var(--ink-2); }
+
+      /* ---------- sticky action bar ---------- */
+      .action-bar {
+        position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+        background: var(--bg); border-top: 1px solid var(--line);
+        padding: 10px 14px calc(10px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+      }
+      .action-bar .inner { max-width: 620px; margin: 0 auto; display: flex; gap: 10px; }
+      .btn-primary {
+        flex: 1; padding: 16px; min-height: 60px;
+        font-size: 19px; font-weight: 800;
+        background: var(--accent); color: var(--accent-ink);
+        border-radius: var(--radius);
+      }
+      .btn-primary:active { filter: brightness(0.94); }
+      .btn-back {
+        padding: 16px 22px; min-height: 60px;
+        font-size: 17px; font-weight: 700;
+        background: var(--surface); border: 2px solid var(--line);
+        border-radius: var(--radius);
+      }
+
+      /* ---------- order list ---------- */
+      .list-head {
+        display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+        margin: 4px 2px 12px;
+      }
+      .list-head .next-num { font-weight: 700; color: var(--ink-2); font-size: 14px; margin-right: auto; }
+      .list-head button {
+        padding: 8px 14px; min-height: 44px;
+        font-size: 14px; font-weight: 700;
+        background: var(--surface); border: 2px solid var(--line); border-radius: 10px;
+      }
+      .list-head button.danger { color: var(--danger); border-color: var(--danger); }
+      .list-head button:disabled { opacity: 0.4; }
+
+      .order {
+        background: var(--surface); border: 2px solid var(--line);
+        border-radius: var(--radius);
+        padding: 18px; margin-bottom: 12px;
+      }
+      .order.new-arrival { border-color: var(--accent); }
+      @media (prefers-reduced-motion: no-preference) {
+        .order.new-arrival { animation: arrival-pulse 0.9s ease-in-out 4; }
+        @keyframes arrival-pulse {
+          0%, 100% { background: var(--surface); }
+          50% { background: var(--accent-soft); }
+        }
+      }
+      .order-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
+      .order-num { font-size: 34px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+      .order .badge { padding: 4px 14px; font-size: 18px; }
+      .order-menu {
+        margin: 0 0 14px;
+        font-size: 26px; font-weight: 700; line-height: 1.55;
+        white-space: pre-wrap; word-break: break-word;
+      }
+      .opt-chip {
+        display: inline-block; padding: 1px 10px; margin: 0 2px;
+        background: #d32f2f; color: #fff; border-radius: 999px;
+        font-weight: 800; white-space: nowrap;
+      }
+      .order.has-opt { border-left: 10px solid #d32f2f; }
+      .order-meta {
+        margin: 0 0 16px; padding-top: 12px;
+        border-top: 2px solid var(--line);
+        font-size: 17px; font-weight: 700; line-height: 1.6;
+      }
+      .order-meta .pair { white-space: nowrap; }
+      .order-meta .label { color: var(--ink-2); }
+      .order-meta .sep { color: var(--ink-2); margin: 0 6px; }
+      .order-actions { display: grid; grid-template-columns: 1fr 1fr 1.7fr; gap: 10px; }
+      .order-actions button {
+        padding: 14px 6px; min-height: 58px;
+        font-size: 17px; font-weight: 700;
+        background: var(--surface); border: 2px solid var(--line); border-radius: var(--radius);
+      }
+      .order-actions button.del { color: var(--danger); }
+      .order-actions button.btn-done {
+        padding: 14px 6px; min-height: 58px;
+        font-size: 20px; font-weight: 800;
+        background: var(--done); color: #fff; border-radius: var(--radius);
+      }
+      @media (prefers-color-scheme: dark) { .order-actions button.btn-done { color: #0c1a10; } }
+      .btn-done:active { filter: brightness(0.92); }
+
+      .empty {
+        text-align: center; padding: 56px 20px; color: var(--ink-2);
+        background: var(--surface); border: 2px dashed var(--line); border-radius: var(--radius);
+      }
+      .empty .big { font-size: 19px; font-weight: 800; color: var(--ink); margin-bottom: 6px; }
+      .note { text-align: center; color: var(--ink-2); font-size: 13px; margin: 18px 0 0; }
+
+      /* ---------- toast ---------- */
+      .toast {
+        position: fixed; left: 14px; right: 14px; z-index: 50;
+        bottom: calc(92px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        max-width: 592px; margin: 0 auto;
+        display: none; align-items: center; gap: 10px;
+        padding: 14px 16px; border-radius: var(--radius);
+        background: var(--ink); color: var(--bg);
+        font-weight: 700; box-shadow: var(--shadow);
+        pointer-events: none;
+      }
+      .toast button { pointer-events: auto; }
+      .toast.show { display: flex; }
+      .toast button {
+        margin-left: auto; padding: 8px 14px; min-height: 44px; flex-shrink: 0;
+        background: var(--accent); color: var(--accent-ink);
+        border-radius: 10px; font-weight: 800;
+      }
+
+      /* ---------- confirm modal ---------- */
+      .modal-back {
+        position: fixed; inset: 0; z-index: 60; display: none;
+        align-items: center; justify-content: center; padding: 20px;
+        background: rgba(0, 0, 0, 0.55);
+      }
+      .modal-back.show { display: flex; }
+      .modal {
+        width: 100%; max-width: 420px; padding: 22px;
+        background: var(--surface); border-radius: 18px; box-shadow: var(--shadow);
+      }
+      .modal h2 { margin: 0 0 10px; font-size: 19px; }
+      .modal p { margin: 0 0 20px; color: var(--ink-2); }
+      .modal .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .modal button { padding: 14px; min-height: 56px; font-size: 17px; font-weight: 800; border-radius: var(--radius); }
+      .modal .cancel { background: var(--surface-2); border: 2px solid var(--line); }
+      .modal .ok { background: var(--danger); color: #fff; }
+      @media (prefers-color-scheme: dark) { .modal .ok { color: #1a0c0c; } }
+
+
+      /* ---------- tablet / kitchen display ---------- */
+      #kitchen-toggle[aria-pressed="true"] {
+        background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
+      }
+      body.kitchen .sync-note, body.kitchen .sound-note { display: none; }
+      body.kitchen .sync-bar, body.kitchen .sound-bar { padding: 8px 14px; margin-bottom: 8px; }
+      /* view-only: orders only, no input / edit / delete / done */
+      body.kitchen .tabs, body.kitchen #bar-list, body.kitchen .list-head,
+      body.kitchen .order-actions, body.kitchen .order-meta { display: none; }
+      body.kitchen .order-menu { margin-bottom: 0; }
+      .menu-line { display: block; padding: 1px 0; }
+      /* category colours so each position can spot its items at a glance;
+         drinks stay plain */
+      .menu-line.cat-food, body.kitchen .menu-line.cat-food {
+        background: rgba(230, 126, 34, 0.22); border-left: 8px solid #e67e22;
+        padding-left: 10px; border-radius: 6px;
+      }
+      .menu-line.cat-cake, body.kitchen .menu-line.cat-cake {
+        background: rgba(214, 51, 132, 0.20); border-left: 8px solid #d63384;
+        padding-left: 10px; border-radius: 6px;
+      }
+      .menu-line.cat-soft, body.kitchen .menu-line.cat-soft {
+        background: rgba(0, 172, 193, 0.22); border-left: 8px solid #00acc1;
+        padding-left: 10px; border-radius: 6px;
+      }
+      body.kitchen .menu-line {
+        padding: 10px 12px; border-radius: 10px;
+        border-bottom: 2px dashed var(--line);
+      }
+      body.kitchen .menu-line:last-child { border-bottom: none; }
+
+      @media (min-width: 768px) {
+        body { font-size: 17px; }
+        .wrap { max-width: 1240px; padding: 0 22px 120px; }
+        .tab { padding: 14px 8px; font-size: 19px; }
+        .sync-bar, .sound-bar { padding: 12px 16px; font-size: 15px; }
+        .action-bar { padding-left: 22px; padding-right: 22px; }
+        .action-bar .inner { max-width: 1240px; }
+        .btn-primary { min-height: 66px; font-size: 21px; }
+        .btn-back { min-height: 66px; font-size: 18px; }
+        .toast { max-width: 720px; }
+
+        /* input: menu on the left, food presets on the right */
+        #view-step1 {
+          display: grid; gap: 14px; align-items: start;
+          grid-template-columns: minmax(330px, 5fr) minmax(360px, 6fr);
+        }
+        #view-step1 > .steps { grid-column: 1 / -1; margin: 4px 2px 0; font-size: 15px; }
+        #view-step1 > section.card { margin-bottom: 0; }
+        #view-step1 > section:nth-of-type(1) { grid-column: 1; grid-row: 2; }
+        #view-step1 > section:nth-of-type(2) { grid-column: 1; grid-row: 3; }
+        #view-step1 > section:nth-of-type(3) { grid-column: 2; grid-row: 2 / span 2; }
+        #step1-error { grid-column: 1 / -1; margin: 0; }
+        .into .big { font-size: 36px; }
+        textarea#menu { min-height: 200px; font-size: 20px; }
+        .preset { min-height: 62px; font-size: 18px; }
+
+        /* point / payment: summary on the left, choices on the right */
+        #view-step2 {
+          display: grid; gap: 14px; align-items: start;
+          grid-template-columns: 1fr 1fr;
+        }
+        #view-step2 > .steps { grid-column: 1 / -1; margin: 4px 2px 0; font-size: 15px; }
+        #view-step2 > section.card { margin-bottom: 0; }
+        #view-step2 > section:nth-of-type(1) { grid-column: 1; grid-row: 2; }
+        #view-step2 > section:nth-of-type(2) { grid-column: 1; grid-row: 3; }
+        #view-step2 > section:nth-of-type(3) { grid-column: 2; grid-row: 2 / span 2; }
+        .summary-menu { font-size: 24px; }
+        .choice { min-height: 60px; font-size: 17px; }
+
+        /* order list: cards side by side, readable from a distance */
+        #orders { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+        .order { margin-bottom: 0; padding: 20px; }
+        .order-num { font-size: 42px; }
+        .order .badge { padding: 6px 22px; font-size: 22px; }
+        .order-menu { font-size: 30px; }
+        .order-meta { font-size: 19px; }
+        .order-actions button { min-height: 64px; font-size: 18px; }
+        .order-actions button.btn-done { min-height: 64px; font-size: 22px; }
+        body.kitchen .order-menu { font-size: 32px; line-height: 1.45; }
+      }
+      @media (min-width: 1024px) {
+        .preset-grid { grid-template-columns: repeat(3, 1fr); }
+      }
+      @media (min-width: 1100px) {
+        #orders { grid-template-columns: repeat(3, 1fr); }
+      }
+
+      .hidden { display: none !important; }
+      @media (prefers-reduced-motion: no-preference) {
+        .preset, .choice, .into button, .tab { transition: background-color 0.12s, border-color 0.12s; }
+      }
+    
+      /* handy terminal style */
+      :root{--bg:#d8d8d2;--surface:#f4f4ef;--surface-2:#e2e2da;--ink:#151515;--ink-2:#444;--line:#8a8a82;--accent:#e8590c;--accent-ink:#fff;--accent-soft:#ffe8d6;--radius:4px;--shadow:none}
+      body{font-family:"Courier New",monospace}
+      .tab,.card,.sync-bar,.preset,.choice,button{border-radius:4px!important;box-shadow:none!important}
+      .tab[aria-current="page"]{background:#222;color:#b6ff9e;border-color:#222}
+      textarea#menu{background:#1a2418;color:#b6ff9e;border:3px solid #555;font-family:"Courier New",monospace}
+      .preset{background:#fff;border:2px solid #777;border-bottom:4px solid #555;font-weight:700}
+      .preset:active{background:#ffe8d6}
+      .quick-keys button{background:#333;color:#fff;border-bottom:4px solid #000}
+      h2{letter-spacing:.1em}
+
+      /* researched handy UI: guidance blue / input yellow / colour menu keys */
+      .tabs{background:#1d4ed8;padding:8px}
+      .tab{background:#dbeafe;color:#1e3a8a;border:2px solid #93c5fd}
+      .tab[aria-current="page"]{background:#facc15;color:#111;border-color:#a16207}
+      textarea#menu{background:#fef9c3;color:#111;border:3px solid #a16207;font-family:inherit}
+      #preset-grid-d1 .preset,#preset-grid-d2 .preset{background:#dbeafe;border-color:#2563eb}
+      #preset-grid-d3 .preset{background:#cffafe;border-color:#0891b2}
+      #preset-grid-1 .preset,#preset-grid-2 .preset{background:#ffedd5;border-color:#ea580c}
+      #preset-grid-3 .preset{background:#fce7f3;border-color:#db2777}
+      .preset-sep{color:#111;font-size:14px}
+      .sync-bar{background:#111;color:#b6ff9e;border-color:#111}
+      .sync-room,.sync-room strong{color:#b6ff9e}
+</style>
+  </head>
+  <body>
+    <div class="wrap">
+      <nav class="tabs" aria-label="画面切り替え">
+        <button type="button" class="tab" id="tab-input" aria-current="page">＋ 新規入力</button>
+        <button type="button" class="tab" id="tab-list">注文リスト <span class="count" id="list-count">0</span></button>
+      </nav>
+
+      <div class="sync-bar" aria-label="同期">
+        <span class="sync-status"><span class="sync-dot" id="sync-dot"></span><span id="sync-text">接続中…</span></span>
+        <span class="sync-room">部屋コード <strong id="room-code"></strong></span>
+        <button type="button" id="copy-room">共有用にコピー</button>
+        <button type="button" id="join-toggle" aria-expanded="false">コード入力</button>
+        <div class="join-row hidden" id="join-row">
+          <input id="join-input" type="text" placeholder="相手の部屋コードを入力" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="部屋コード" />
+          <button type="button" id="join-btn">参加</button>
+        </div>
+        <p class="sync-note">同じ部屋コードの端末同士で注文リストが同期します。リンクや部屋コードを知っている人は、誰でも注文を見て編集できます。</p>
+      </div>
+
+      <div class="sound-bar" aria-label="通知音">
+        <button type="button" id="sound-toggle" aria-pressed="true">通知音：ON</button>
+        <button type="button" id="sound-test">音テスト</button>
+        <button type="button" id="kitchen-toggle" aria-pressed="false">キッチン表示</button>
+        <p class="sound-note" id="sound-note"></p>
+      </div>
+
+      <div class="edit-banner" id="edit-banner">
+        <span id="edit-banner-text">編集中</span>
+        <button type="button" id="edit-cancel">キャンセル</button>
+      </div>
+
+      <!-- ============ page 1 : order ============ -->
+      <main id="view-step1">
+        <p class="steps" aria-hidden="true">
+          <span class="on"><span class="dot">1</span> 注文内容</span>
+          <span class="arrow">→</span>
+          <span><span class="dot">2</span> ポイント・支払い</span>
+        </p>
+
+        <section class="card" aria-label="店内・持ち帰り">
+          <div class="into" id="into">
+            <button type="button" data-type="IN" aria-pressed="false">
+              <span class="big">IN</span><span class="small">店内</span>
+            </button>
+            <button type="button" data-type="TO" aria-pressed="false">
+              <span class="big">TO</span><span class="small">持ち帰り</span>
+            </button>
+          </div>
+        </section>
+
+        <section class="card" aria-label="メニュー入力">
+          <h2>メニュー<span class="hint">フリック入力・1行に1品</span></h2>
+          <textarea id="menu" rows="6" placeholder="例：&#10;抹茶ラテ M ホット&#10;アイスコーヒー S"></textarea>
+          <div class="menu-tools">
+            <div class="quick-wrap">
+              <div class="quick-keys" aria-label="サイズ・温度キー">
+                <button type="button" data-quick="M">M</button>
+                <button type="button" data-quick="L">L</button>
+                <button type="button" data-quick="ホット">ホット</button>
+                <button type="button" data-quick="アイス">アイス</button>
+              </div>
+              <div class="quick-keys" aria-label="個数キー">
+                <button type="button" data-quick="×2">×2</button>
+                <button type="button" data-quick="×3">×3</button>
+              </div>
+            </div>
+            <button type="button" id="menu-clear">メニューを消す</button>
+          </div>
+          <button type="button" class="opt-toggle" id="opt-toggle" aria-expanded="false">オプション ▾</button>
+          <div class="opt-panel hidden" id="opt-panel" aria-label="オプションキー">
+            <button type="button" data-opt="氷抜き">氷抜き</button>
+            <button type="button" data-opt="氷なし">氷なし</button>
+            <button type="button" data-opt="氷多め">氷多め</button>
+            <button type="button" data-opt="マスタード抜き">マスタード抜き</button>
+            <button type="button" data-opt="マヨ抜き">マヨ抜き</button>
+            <button type="button" data-opt="マヨ多め">マヨ多め</button>
+            <button type="button" data-opt="ケチャップ追加">ケチャップ追加</button>
+            <button type="button" data-opt="ハーフカット">ハーフカット</button>
+          </div>
+        </section>
+
+        <section class="card" aria-label="ドリンクプリセット">
+          <h2>ドリンク<span class="hint">タップで1行追加。そのあとホット/アイス・M/L・個数キー</span></h2>
+          <div class="preset-grid" id="preset-grid-d1"></div>
+          <div class="preset-sep" aria-hidden="true">ティー・ジュースほか</div>
+          <div class="preset-grid" id="preset-grid-d2"></div>
+          <div class="preset-sep" aria-hidden="true">ソフトクリーム</div>
+          <div class="preset-grid" id="preset-grid-d3"></div>
+        </section>
+
+        <section class="card" aria-label="フードプリセット">
+          <h2>フード<span class="hint">タップで1行追加</span></h2>
+          <div class="preset-grid" id="preset-grid-1"></div>
+          <div class="preset-sep" aria-hidden="true">ドッグ・トーストほか</div>
+          <div class="preset-grid" id="preset-grid-2"></div>
+          <div class="preset-sep" aria-hidden="true">ケーキ</div>
+          <div class="preset-grid" id="preset-grid-3"></div>
+        </section>
+
+        <p class="error-msg" id="step1-error" role="alert"></p>
+      </main>
+
+      <!-- ============ page 2 : point / payment ============ -->
+      <main id="view-step2" class="hidden">
+        <p class="steps" aria-hidden="true">
+          <span><span class="dot">1</span> 注文内容</span>
+          <span class="arrow">→</span>
+          <span class="on"><span class="dot">2</span> ポイント・支払い</span>
+        </p>
+
+        <section class="card" aria-label="注文の確認">
+          <div class="summary-head">
+            <span class="summary-num" id="summary-num">#1</span>
+            <span class="badge in" id="summary-badge">IN 店内</span>
+          </div>
+          <p class="summary-menu" id="summary-menu"></p>
+          <p class="summary-note">ドリンク→フードの順に整理済み。直すときは「← 戻る」</p>
+        </section>
+
+        <section class="card" aria-label="ポイントカード">
+          <h2>ポイントカード</h2>
+          <div class="choices" id="point-choices"></div>
+        </section>
+
+        <section class="card" id="pay-section" aria-label="支払方法">
+          <h2>支払方法<span class="hint">複数選択可</span></h2>
+          <div id="pay-groups"></div>
+        </section>
+      </main>
+
+      <!-- ============ order list ============ -->
+      <main id="view-list" class="hidden">
+        <div class="list-head">
+          <span class="next-num" id="next-num"></span>
+          <button type="button" id="clear-all" class="danger">全消去</button>
+        </div>
+        <div id="orders"></div>
+        <div class="empty hidden" id="empty">
+          <div class="big">注文はまだありません</div>
+          <div>先聞きした注文がここに表示されます</div>
+        </div>
+      </main>
+    </div>
+
+    <!-- sticky actions -->
+    <div class="action-bar" id="bar-step1">
+      <div class="inner">
+        <button type="button" class="btn-primary" id="to-step2">次へ（ポイント・支払い）→</button>
+      </div>
+    </div>
+    <div class="action-bar hidden" id="bar-step2">
+      <div class="inner">
+        <button type="button" class="btn-back" id="back-step1">← 戻る</button>
+        <button type="button" class="btn-primary" id="submit-order">リストに追加して次へ</button>
+      </div>
+    </div>
+    <div class="action-bar hidden" id="bar-list">
+      <div class="inner">
+        <button type="button" class="btn-primary" id="new-order">＋ 新規入力</button>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite">
+      <span id="toast-text"></span>
+      <button type="button" id="toast-action" class="hidden"></button>
+    </div>
+
+    <div class="modal-back" id="modal-back">
+      <div class="modal" role="alertdialog" aria-labelledby="modal-title" aria-describedby="modal-desc">
+        <h2 id="modal-title">全消去しますか？</h2>
+        <p id="modal-desc"></p>
+        <div class="row">
+          <button type="button" class="cancel" id="modal-cancel">やめる</button>
+          <button type="button" class="ok" id="modal-ok">全消去する</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      "use strict";
+
+      var PRESETS_D1 = ["ブレンド", "アイスコーヒー", "アメリカン", "エスプレッソ", "カフェラテ", "豆乳ラテ", "ハニーカフェオレ", "アーモンドラテ", "沖縄黒糖ラテ", "抹茶ラテ", "抹茶豆乳ラテ", "ココア", "カフェモカ", "プレミアムアイスカフェラテ"];
+      var PRESETS_D2 = ["ティー", "アイスティー", "ロイヤルミルクティー", "りんご香るロイヤルミルクティー", "ルイボスティー", "アイスルイボスティー", "豆乳ティー", "温州みかんジュース", "国産りんごジュース", "タピオカ黒糖ミルク", "タピオカロイヤルミルクティー"];
+      var PRESETS_D3 = ["コーンソフト", "カップソフト", "コーンチョコ", "カップチョコ", "コーン黒糖", "カップ黒糖", "コーン抹茶", "カップ抹茶", "コーンマロン", "カップマロン"];
+      var PRESETS_1 = ["Aサンド", "チーズAサンド", "Bサンド", "カマンBサンド", "ローストビーフ"];
+      var PRESETS_3 = ["ドバイチョコ", "キャラメル", "チーズケーキ", "モンブラン", "かぼちゃのタルト", "ミルクレープ"];
+      var PRESETS_2 = ["ジャーマン", "ロングジャーマン", "レタスドッグ", "ロングレタス", "ツナチェダー", "カルツォーネ", "大豆", "トースト", "チーズトースト", "フレンチハニー", "フレンチバナナ"];
+      var POINT_OPTIONS = ["なし", "POS完結", "WAON POINT"];
+      /* payment methods, grouped by category */
+      var PAY_GROUPS = [
+        ["現金・券類", ["現金", "商品券"]],
+        ["カード・ポイント払い", ["クレカ", "DVC", "WAON POINT払い", "一部ポイント"]],
+        ["電子マネー", ["交通系", "ID", "QuicPay"]],
+        ["コード決済", ["バーコード決済", "Alipay", "Wechat", "Paycha"]],
+        ["その他", ["併用"]]
+      ];
+      var PAY_OPTIONS = PAY_GROUPS.reduce(function (all, g) { return all.concat(g[1]); }, []);
+      var PAY_OPTIONS_V2 = ["現金", "商品券", "DVC", "WAON POINT払い", "交通系", "ID", "QuicPay",
+        "バーコード決済", "Alipay", "Wechat", "Paycha", "そのほか併用"];
+      var PAY_OPTIONS_V4 = ["現金", "商品券", "クレカ", "DVC", "WAON POINT払い", "交通系", "ID",
+        "QuicPay", "バーコード決済", "Alipay", "Wechat", "Paycha", "併用"];
+      var PAY_OPTIONS_V3 = ["現金", "商品券", "クレカ", "DVC", "WAON POINT払い", "交通系", "ID",
+        "QuicPay", "バーコード決済", "Alipay", "Wechat", "Paycha", "そのほか併用"];
+      /* pre-v17 payloads (POS操作 + 決済端末操作) decode into 支払方法 */
+      var LEGACY_POINT = ["POS完結", "WAON POINT"];
+      var LEGACY_POS = ["なし", "電子マネー", "クレカ", "そのほかコード決済", "WAON POINT"];
+      var LEGACY_TERMINAL = ["iD", "QUICPay", "交通系", "クレカ", "コード決済"];
+      function legacyPay(pos, terminal) {
+        var byTerminal = {
+          "iD": "ID", "QUICPay": "QuicPay", "交通系": "交通系",
+          "コード決済": "バーコード決済", "クレカ": "クレカ"
+        };
+        if (terminal && byTerminal[terminal]) return byTerminal[terminal];
+        if (pos === "WAON POINT") return "WAON POINT払い";
+        if (pos === "そのほかコード決済") return "バーコード決済";
+        if (pos === "クレカ") return "クレカ";
+        if (pos === "電子マネー") return "併用";
+        return "現金";
+      }
+
+      var orders = [];
+      var nextNumber = 1;
+      /* order numbers cycle 1-15 (only 15 physical number tags) */
+      function wrapNumber(n) { n = Math.floor(Number(n)) || 1; return ((n - 1) % 15 + 15) % 15 + 1; }
+      var editingId = null;
+      var view = "step1"; /* step1 | step2 | list */
+      var draft = freshDraft();
+
+      function freshDraft() {
+        return { type: null, menu: "", point: "POS完結", pays: [] };
+      }
+
+      function $(id) { return document.getElementById(id); }
+      var menuEl = $("menu");
+
+      /* ---------------- notification sound ----------------
+         The kitchen-printer buzzer is synthesized with Web Audio, so no
+         audio file is needed. Browsers only allow sound after a user gesture, so the
+         context is created/resumed on the first tap anywhere on the page;
+         the 音テスト button doubles as that tap. A kitchen tablet just
+         needs the page open (ideally on the list) with volume up. */
+      var soundOn = true;
+      var audioCtx = null;
+      var masterGain = null;
+      var flashIds = {};
+      var flashTimer = null;
+      var soundUiCache = "";
+
+      function ensureAudio() {
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return null;
+        if (!audioCtx) {
+          audioCtx = new AC();
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = 0.9;
+          var comp = audioCtx.createDynamicsCompressor();
+          masterGain.connect(comp);
+          comp.connect(audioCtx.destination);
+        }
+        if (audioCtx.state === "suspended") {
+          var p = audioCtx.resume();
+          if (p && p.then) p.then(updateSoundUi, updateSoundUi);
+        }
+        return audioCtx;
+      }
+
+      function audioReady() {
+        return !!audioCtx && audioCtx.state === "running";
+      }
+
+      function updateSoundUi() {
+        var note = !soundOn
+          ? "通知音はOFFです。新しい注文は画面表示だけで知らせます。"
+          : audioReady()
+            ? "他の端末から新しい注文が入ると厨房ブザーが鳴ります。キッチン用タブレットは注文リストを開いたまま、音量を上げて置いてください。"
+            : "他の端末から新しい注文が入ると厨房ブザーが鳴ります。音を有効にするため、最初に画面を1回タップしてください。";
+        var key = (soundOn ? "on" : "off") + "|" + note;
+        if (key === soundUiCache) return;
+        soundUiCache = key;
+        var toggle = $("sound-toggle");
+        toggle.setAttribute("aria-pressed", String(soundOn));
+        toggle.textContent = soundOn ? "通知音：ON" : "通知音：OFF";
+        $("sound-note").textContent = note;
+      }
+
+      /* Run fn once audio is actually running. Without a gesture we never
+         queue sound for later: tones scheduled on a suspended context
+         would otherwise blast out stale on the first tap. */
+      function withAudio(fromGesture, fn) {
+        var ctx = ensureAudio();
+        if (!ctx) return;
+        if (ctx.state === "running") { fn(); return; }
+        if (fromGesture) {
+          var p = ctx.resume();
+          if (p && p.then) {
+            p.then(function () { if (ctx.state === "running") fn(); });
+          }
+        }
+      }
+
+      function tone(freq, delay, dur, peak) {
+        var t0 = audioCtx.currentTime + delay;
+        [[freq, peak, "sine"], [freq * 2, peak * 0.35, "triangle"]].forEach(function (part) {
+          var osc = audioCtx.createOscillator();
+          var gain = audioCtx.createGain();
+          osc.type = part[2];
+          osc.frequency.value = part[0];
+          gain.gain.setValueAtTime(0.0001, t0);
+          gain.gain.exponentialRampToValueAtTime(part[1], t0 + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+          osc.connect(gain);
+          gain.connect(masterGain);
+          osc.start(t0);
+          osc.stop(t0 + dur + 0.05);
+        });
+      }
+
+      /* One sustained square-wave pulse, like the electronic buzzer on an
+         Epson kitchen printer (TM-T70-i / TM-T90KP) printing an order
+         slip: flat ~2kHz, no chime-like decay, just on/off. */
+      function buzzerPulse(delay, dur) {
+        var t0 = audioCtx.currentTime + delay;
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = "square";
+        osc.frequency.value = 2048;
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(0.5, t0 + 0.008);
+        gain.gain.setValueAtTime(0.5, t0 + dur - 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(gain);
+        gain.connect(masterGain);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.05);
+      }
+
+      var buzzerAudio = null;
+      function playBuzzer(fromGesture) {
+        ensureAudio();
+        if (!buzzerAudio) {
+          buzzerAudio = new Audio("data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYyLjEyLjEwMgAAAAAAAAAAAAAA//uUwAAAAAAAAAAAAAAAAAAAAAAASW5mbwAAAA8AAAA8AABbgAAIDAwQFBQZGR0hISUlKS4uMjI2Ojo+PkNHR0tLT1NTWFhcYGBkZGhtbXFxdXl5fX2ChoaKio6SkpeXm5+fo6OnrKywsLS4uLy8wcXFycnN0dHW1tre3uLi5uvr7+/z9/f7+/8AAAAATGF2YzYyLjI4AAAAAAAAAAAAAAAAJASGAAAAAAAAW4CoQ3mqAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//uUxAADwAABpAAAACAAADSAAAAETEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//uUxEoDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//uUxEoDwAABpAAAACAAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVUAIIMBMxqEO+yhhbbJeJSlkRZYIcAQ6GC824RdlqDoXAERYVWMCU1cD41OLNgG2HiCh16Gb0pGVmJhRADRURBCE9MRqDLmkqyFQDEYcYELmRiQlYGxCRpJWY8SA0TLAEoq0ZsccoKsairbsMZm4TBFKFoqcq4duITdaZiMGNVVSQ4hUCMOCQEjBDAZgBGRiJgwUgjU//uUxEoDwAAAAAAAACAAAAAAAAAE6bDAT6taUqGAEdChgZCpQYwsmmtBzCue2Cn1np3zUbe0mTJgJLyQYKoSjIqdqTEV9IdyQMFB0wsqNQsjXAcZxGGWWQMVaQSrRzXggkOHDsBGcu2y+HX+ToEJwVcKMOBE3S6aGBkExRfZjSHLEAAgghGNULZvMz8uW0J7Gd01MFhByET02kBiehkMrSYGG5BfiJy9PcAhQXceItfZg2pd9odDGkvEN4Pss7Ywmo/7AHklie6fbKHhYPACT5nCXYR8lqq5hGAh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2A8kM2cRSb//6YigXzFypIv//6BmQwrAENxA5eRNhSo0c/zHCfMkqk4AXDJgtBz6MdBsiGRg83hwjGCQZYJZjAAIoBcDgYTGFywYPC44DhkHlYWddBQxOJzE4jPmuUz2KgERjEJGAQaCBmJAAWBiaaRYGC8fhpppg0TmLQ6PAJbZgAWAAAlAACmYCOA1//uUxOyAlxVxFy36tILKLaLFv1KjGBDAApgooCqYWACuGhmmOhqWwNMYWWBZmlRUGNxGGG5TmGirFQVjAIAnLQRhgDlnC/i4pZugkMieVxlVhgCxkKDD6NTTIsgcJqBNAPDsDz96////7ksW2+NIMABL8KoqABi+gkry53nf/////9Y5WZ93C85gsEg0BZihQxhCHRhKA6VDZYaltrH+f////+9b/UMl3zH8Om2oreGev//////1jjcm3wUNMDwsMgCcCBvIgAbgn6ghga92ADEBINMnAx4BDBpLAhEGg2KCQDD4uoYDBYkFzBQLTxMOhJfaA1N0WCacyIiSKbi/C5yKppiBBAlXQCgy/aCIEiExODba6m4pllm0yjBQBFisBgmMkcymHgEBSGAYAB5gKYBgYBYAomAEAQhgIQRiYYKiemFRBSZgKoD8YDEJhMJmJACY5DwQMisCBAaRwMGBUiB4sFzBQYSRe7HXLtaNQKrGBDOAxQioEBMswruZhiGb//uUxOwDpNl1Ag5/uAQvriIJz/MCX/jX/JuqAtRlVaw7ccch14gYSKcld+STr/3/p6zsUWf/////uXiIITwNfAs0DCoHa9B1vDP//////////6hCBQ4IL2xy5//////////+8JtbJkcABgEx7GIA7QEAASBgNEeLBSKAAIwEDAbUEKoHI+AQA2FFAKpuoOlQAVpqHq9urBL/ZpGpGQCgY9GuWbLoBwPBABGEQWmrtBm8olgYZQsDxhWGZiKDphcAjWjAUCzFQGg4njAQlzEcuDAKCBMDkMEwIgfjBdCHMDYCYxBwQzaERJNQMAAwmgMjDsIzBEFwIDRgKH4wAZgQIxgiJYFFYAkeYmgCbCQ0afCgNAihE013orR2OwwMgKSgKYgBykgnWvy3qp3////KtTtoUAGYOBQMAOis9NlsANBwMB8MAh1mcsu/+NcTHTEVX/////vGfjoCRQwXCoxHMMWKKES21z///////////6zFImXd5nhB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T4KNq6Y08ZgMTkVtGG2fDFSyTACgAQwOtAUM2RAEDACgBswAEAIEACwAAB0wAgAEEIAGMgApfiSGANgCUs5nr//uGS7G0FgABUZgCIFctN+7DYXci+HdULwjIGWhKpS8tD///9ZkXRzRlhQIZGAWAMwMBNKsgMXjANwCgG4VqRIQqAkA1BwCkef////UmA8AYAYAMx1lxdUwhY0dsHUjImwiIDiAWHGDIoGkQpgQQBUGXMNJmBKniNG6KtycDN/U61dgKPyqbHAIzA+AFAARI0Q0ylQkwBaDjijB2IgRgMACIQCqGeaIQgBjQBs5//uUxOWD1O03FAz6zYM3JyGBz97Ydluv/8MHDhGcC94C4ZAaAKOzcPCW+46QaibJ0XxUOGhv///+kiXSaICLmAMAOBgF24By1BSBgVAMOkrDRAqCcHAWb////4W0BYCQ5azMgDN4wqXMeyMoZYQY5CZAggBBjY0CYQCwcRMQLLpqDFQA9ymhdlBAhxL4JVFwENfiEpT4mDAJB7MFgA0qhmmMuAcsKXwMJPjwnmrMEEBEwIQFiqBwGA4WshQAMWAFuf//////teDeJKKJgEG4DASRi24MHS7f/psZYDlS+qPbKs9d1//////////////utSxl/mspzAIAEwIZwjfpBnAxYIY02EEQCaoOjFV////+oIlgWfkFPjTlY2+sByWglDFZl5hBGEApj4GZODggFKAExccGjwsyDQ8MJWVuOY8DFUPCBRY40BlsDGwVx5a1pkEDiMIUDBimASG6EGpFlQ4BkwmfYD8dAGMFkEwwUAGwUCMmLQWaeBYav//////w//uUxOAD1Dk3Eg16zYLYpuGBr1J4Grc3owAMAQADAGCIMGoA+ZtYc/n/vZgDCCjwDqWMHVIt///////////////6uzUZd1rytCfQEAdMHuj46kwlQNiQDaBrBgUAneCKUXUv///+dBCYBFnFnmCwGaNWbORhLqhjJOsQpAECHAA8nCxw4YUwh5E5diWqlyolD0E6xE96Jb+SgjA4DfhnhEAYFAWTAuACMAUL8xQQHAIAOYCADZhq1cHguCKAQIyQBVTd1ZdnXs9//////+rhHUyGhAkCQrBebfWGOud1QvsOBSmA8AEl6bIt///9SykTJBRpEIHLgDAEoGBLjNgGRqgJYKAP4aQKQDugVAWQWAGjFL////mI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EOVc1SQIMNDKUsIXc+7dou4TMXJXM08z5mixmV9K4sTeW1RQYUbwVMzobvwXuoW26NIPoMJHQo0FWxYUdlevU647/xbbDNv/5iwnzEzPm9Dldv4hK6f///6P46pH9A2VTEFNRTMuMTAwVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//uUxO8D191HAgz5+ILWpp9B3L9BVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVAEGhIvpiK/Y6yZnLKmYs9dB/4cl9jKmgGA2grGWi3R/5Y6K8mNNfb1ypXDr7Rd3ZK6q5mZqRBJAVRD1TMzIwtSMxTTeBA6M+OgmTZ8YGYJnU0aPBmVsZpREZ2DAQFQpS2UmXxQnMMSSVtdhtnZlEWiNt/YlL4rKg4kMgEDGAgaNWChBwEE4zEBA0Nf2CgnVVrpVdVSJJfWJJBpWbZK/StMNF+Uz/9hVMQU1FMy4xMDBVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//uUxJ2D1Mjg1CzseJgAADSAAAAEVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV");
+          buzzerAudio.volume = 1.0;
+        }
+        buzzerAudio.currentTime = 0;
+        buzzerAudio.play().catch(function () {
+          withAudio(fromGesture, function () {
+            for (var i = 0; i < 4; i++) buzzerPulse(i * 0.75, 0.5);
+          });
+        });
+      }
+
+      /* Short soft blip confirming this device's own entry went in. */
+      function playConfirm() {
+        if (!soundOn) return;
+        withAudio(true, function () { tone(880, 0, 0.18, 0.18); });
+      }
+
+      function notifyNewOrders(arrived) {
+        if (soundOn) playBuzzer(false);
+        if (navigator.vibrate) {
+          try { navigator.vibrate([250, 120, 250, 120, 250]); } catch (e) { /* noop */ }
+        }
+        var nums = arrived.map(function (o) { return "#" + o.number; }).join("、");
+        var msg = arrived.length === 1
+          ? "新しい注文 " + nums + " が入りました"
+          : "新しい注文が" + arrived.length + "件入りました（" + nums + "）";
+        if (view === "list") {
+          toast(msg);
+        } else {
+          toast(msg, "リストを見る", function () { showView("list"); });
+        }
+      }
+
+      $("sound-toggle").addEventListener("click", function () {
+        soundOn = !soundOn;
+        if (soundOn) ensureAudio();
+        updateSoundUi();
+        if (soundOn) playConfirm();
+      });
+      $("sound-test").addEventListener("click", function () {
+        playBuzzer(true);
+        updateSoundUi();
+      });
+      document.addEventListener("pointerdown", function () {
+        ensureAudio();
+        updateSoundUi();
+      }, { passive: true });
+      document.addEventListener("keydown", function () { ensureAudio(); });
+      updateSoundUi();
+
+      /* ---------------- cross-device sync via ntfy.sh ----------------
+         The whole order list is published as one compact JSON message to a
+         public ntfy topic named after the room code. Other devices in the
+         same room subscribe over SSE; last writer wins. Anyone who knows
+         the room code can read and edit, which the UI states plainly. */
+      var deviceId = randomToken(10);
+      var room = initRoom();
+      var eventSources = [];
+      var sseOpenCount = 0;
+      var sseOpen = false;
+      /* Firebase Realtime Database (free Spark plan, user's own project).
+         Whole state stored at rooms/<room>; REST PUT/GET + SSE stream. */
+      var SYNC_DB = "https://senki-order-dx-default-rtdb.asia-southeast1.firebasedatabase.app";
+      var lastRemoteT = 0;
+      var publishRetryTimer = null;
+      var initialLoaded = false;
+      var localDirtyBeforeLoad = false;
+      var publishQueued = false;
+      var publishTimer = null;
+      var seenMsgIds = {};
+
+      function randomToken(len) {
+        var alphabet = "abcdefghjkmnpqrstuvwxyz23456789";
+        var out = "";
+        if (window.crypto && crypto.getRandomValues) {
+          var buf = new Uint8Array(len);
+          crypto.getRandomValues(buf);
+          for (var i = 0; i < len; i++) out += alphabet[buf[i] % alphabet.length];
+        } else {
+          for (var j = 0; j < len; j++) out += alphabet[Math.floor(Math.random() * alphabet.length)];
+        }
+        return out;
+      }
+
+      function normalizeRoom(raw) {
+        if (!raw) return null;
+        var code = String(raw).toLowerCase().replace(/[\s-]/g, "");
+        return /^[a-z0-9]{8,40}$/.test(code) ? code : null;
+      }
+
+      function reflectRoomInUrl() {
+        try {
+          window.history.replaceState(null, "", "?room=" + room);
+        } catch (e) { /* sandboxed frame may refuse; room code still works */ }
+      }
+
+      function initRoom() {
+        var fromUrl = null;
+        try {
+          fromUrl = normalizeRoom(new URLSearchParams(window.location.search).get("room"));
+        } catch (e) { fromUrl = null; }
+        if (fromUrl) return fromUrl;
+        var generated = randomToken(12);
+        room = generated;
+        reflectRoomInUrl();
+        return generated;
+      }
+
+      function groupedRoom() {
+        return /^[A-Za-z0-9]{8,}$/.test(room) ? room.replace(/(.{4})(?=.)/g, "$1-") : room;
+      }
+
+      function roomUrl() {
+        return SYNC_DB + "/rooms/" + room + ".json";
+      }
+
+      function setSyncStatus(state) {
+        var dot = $("sync-dot");
+        var text = $("sync-text");
+        dot.className = "sync-dot" + (state === "online" ? " online" : state === "offline" || state === "error" ? " offline" : "");
+        text.textContent =
+          state === "online" ? "同期中" :
+          state === "offline" ? "切断（再接続中）" :
+          state === "error" ? "同期エラー" : "接続中…";
+      }
+
+      function encodeState() {
+        return {
+          v: 5,
+          d: deviceId,
+          t: Date.now(),
+          n: nextNumber,
+          o: orders.map(function (o) {
+            return [
+              o.id, o.number, o.type === "TO" ? 1 : 0, o.menu,
+              Math.max(0, POINT_OPTIONS.indexOf(o.point)),
+              (o.pays || []).reduce(function (mask, p) {
+                var i = PAY_OPTIONS.indexOf(p);
+                return i >= 0 ? mask | (1 << i) : mask;
+              }, 0),
+              o.printed ? (o.dupWarn ? 2 : 1) : 0
+            ];
+          })
+        };
+      }
+
+      function decodeState(payload) {
+        if (!payload || [1,2,3,4,5].indexOf(payload.v) < 0) return null;
+        if (!Array.isArray(payload.o)) payload.o = [];
+        var list = [];
+        for (var i = 0; i < payload.o.length; i++) {
+          var row = payload.o[i];
+          if (!Array.isArray(row) || typeof row[3] !== "string") return null;
+          var point, pays;
+          if (payload.v === 5 || payload.v === 4) {
+            point = POINT_OPTIONS[row[4]] || "なし";
+            var payList = payload.v === 5 ? PAY_OPTIONS : PAY_OPTIONS_V4;
+            var mask = Number.isInteger(row[5]) && row[5] > 0 ? row[5] & ((1 << payList.length) - 1) : 0;
+            pays = payList.filter(function (_, i) { return mask & (1 << i); });
+          } else if (payload.v === 3 || payload.v === 2) {
+            point = POINT_OPTIONS[row[4]] || "なし";
+            var single = (payload.v === 3 ? PAY_OPTIONS_V3 : PAY_OPTIONS_V2)[row[5]] || "現金";
+            pays = [single === "そのほか併用" ? "併用" : single];
+          } else {
+            point = LEGACY_POINT[row[4]] || "POS完結";
+            pays = [legacyPay(
+              LEGACY_POS[row[5]] || "なし",
+              row[6] >= 0 ? LEGACY_TERMINAL[row[6]] || null : null
+            )];
+          }
+          var seenId = String(row[0]);
+          if (list.some(function (o) { return o.id === seenId; })) seenId = seenId + "-" + i;
+          list.push({
+            id: seenId,
+            number: Math.max(1, Math.floor(Number(row[1])) || i + 1),
+            type: row[2] === 1 ? "TO" : "IN",
+            menu: row[3],
+            point: point,
+            pays: pays,
+            printed: payload.v >= 4 && row[6] >= 1,
+            dupWarn: payload.v >= 4 && row[6] === 2
+          });
+        }
+        var maxNum = list.reduce(function (m, o) { return Math.max(m, o.number); }, 0);
+        return {
+          orders: list,
+          nextNumber: wrapNumber(payload.n)
+        };
+      }
+
+      /* silent=true for the initial load (and room join), so orders that
+         were already there when the page opened do not chime. Own-device
+         echoes never reach here, so local entries stay quiet too. */
+      function applyRemoteState(state, silent) {
+        var prevIds = {};
+        orders.forEach(function (o) { prevIds[o.id] = true; });
+        var arrived = state.orders.filter(function (o) { return !prevIds[o.id]; });
+        orders = state.orders;
+        nextNumber = state.nextNumber;
+        if (editingId && !orders.some(function (o) { return o.id === editingId; })) {
+          editingId = null;
+          draft = freshDraft();
+          renderDraft();
+          toast("編集中の注文が他の端末で消えたため、編集を中止しました");
+        }
+        if (!silent && arrived.length) {
+          arrived.forEach(function (o) { flashIds[o.id] = true; });
+          clearTimeout(flashTimer);
+          flashTimer = setTimeout(function () {
+            flashIds = {};
+            renderList();
+          }, 10000);
+        }
+        renderList();
+        if (!silent && arrived.length) {
+          notifyNewOrders(arrived);
+          var printed = state.orders.filter(function (x) { return x.printed; });
+          var dupArrived = arrived.some(function (a) {
+            return printed.some(function (p) {
+              return p.id !== a.id && p.type === a.type && p.menu === a.menu;
+            });
+          });
+          if (dupArrived) toast("⚠ 新しい注文が伝票出力済と同じ内容です（重複かも）");
+        }
+      }
+
+      function markSeen(id) {
+        if (!id) return;
+        seenMsgIds[id] = true;
+        var keys = Object.keys(seenMsgIds);
+        if (keys.length > 500) {
+          keys.slice(0, keys.length - 200).forEach(function (k) { delete seenMsgIds[k]; });
+        }
+      }
+
+      function publish() {
+        if (!initialLoaded) {
+          localDirtyBeforeLoad = true;
+          publishQueued = true;
+          return;
+        }
+        clearTimeout(publishTimer);
+        publishTimer = setTimeout(doPublish, 250);
+      }
+
+      function doPublish() {
+        var body = JSON.stringify(encodeState());
+        fetch(roomUrl(), { method: "PUT", headers: { "Content-Type": "application/json" }, body: body })
+          .then(function (res) {
+            if (!res.ok) throw new Error("publish failed");
+            if (sseOpen) setSyncStatus("online");
+          })
+          .catch(function () {
+            setSyncStatus("error");
+            toast("同期に失敗しました。自動で再送します");
+            clearTimeout(publishRetryTimer);
+            publishRetryTimer = setTimeout(publish, 8000);
+          });
+      }
+
+      function fetchLatest(isInitial) {
+        var controller = window.AbortController ? new AbortController() : null;
+        var timer = controller ? setTimeout(function () { controller.abort(); }, 8000) : null;
+        return fetch(roomUrl(), controller ? { signal: controller.signal } : {})
+          .then(function (res) {
+            if (!res.ok) throw new Error("fetch failed");
+            return res.json();
+          })
+          .then(function (payload) {
+            if (!payload) return;
+            var state = decodeState(payload);
+            if (!state) return;
+            var t = Number(payload.t) || 0;
+            if (t && t <= lastRemoteT && !isInitial) return;
+            if (t > lastRemoteT) lastRemoteT = t;
+            if (payload.d === deviceId) return;
+            if (isInitial && localDirtyBeforeLoad) {
+              var remoteIds = {};
+              state.orders.forEach(function (o) { remoteIds[o.id] = true; });
+              var merged = state.orders.concat(
+                orders.filter(function (o) { return !remoteIds[o.id]; })
+              );
+              applyRemoteState({
+                orders: merged,
+                nextNumber: wrapNumber(Math.max(state.nextNumber, nextNumber))
+              }, isInitial);
+            } else {
+              applyRemoteState(state, isInitial);
+            }
+          })
+          .catch(function () {
+            if (!sseOpen) setSyncStatus("offline");
+          })
+          .then(function () {
+            if (timer) clearTimeout(timer);
+            if (isInitial) {
+              initialLoaded = true;
+              localDirtyBeforeLoad = false;
+              if (publishQueued) {
+                publishQueued = false;
+                publish();
+              }
+            }
+          });
+      }
+
+      function connectSse() {
+        eventSources.forEach(function (es) { es.close(); });
+        eventSources = [];
+        sseOpenCount = 0;
+        sseOpen = false;
+        var es = new EventSource(roomUrl());
+        eventSources.push(es);
+        es.onopen = function () {
+          sseOpenCount = 1;
+          sseOpen = true;
+          setSyncStatus("online");
+        };
+        function onData(event) {
+          var msg;
+          try { msg = JSON.parse(event.data); } catch (e) { return; }
+          var payload = msg && msg.data;
+          if (!payload || payload.d === deviceId) return;
+          var t = Number(payload.t) || 0;
+          if (t && t <= lastRemoteT) return;
+          var state = decodeState(payload);
+          if (state) {
+            if (t > lastRemoteT) lastRemoteT = t;
+            applyRemoteState(state, !initialLoaded);
+          }
+        }
+        es.addEventListener("put", onData);
+        es.addEventListener("patch", onData);
+        es.onerror = function () {
+          sseOpenCount = 0;
+          sseOpen = false;
+          setSyncStatus("offline");
+        };
+      }
+
+      function startSync() {
+        $("room-code").textContent = groupedRoom();
+        setSyncStatus("connecting");
+        fetchLatest(true).then(connectSse);
+      }
+
+      $("copy-room").addEventListener("click", function () {
+        copyText(
+          "先聞きオーダーDXの部屋コード：" + groupedRoom() + "\n" +
+          "リンクを開いて「コード入力」からこのコードを入れるか、リンクの末尾に ?room=" + room + " を付けて開いてください。",
+          "共有用テキストをコピーしました"
+        );
+      });
+
+      $("join-toggle").addEventListener("click", function () {
+        var row = $("join-row");
+        var show = row.classList.contains("hidden");
+        row.classList.toggle("hidden", !show);
+        $("join-toggle").setAttribute("aria-expanded", String(show));
+        if (show) $("join-input").focus();
+      });
+
+      function joinRoom() {
+        var code = normalizeRoom($("join-input").value);
+        if (!code) {
+          toast("部屋コードが正しくありません");
+          return;
+        }
+        if (code === room) {
+          toast("すでにこの部屋に入っています");
+          return;
+        }
+        room = code;
+        reflectRoomInUrl();
+        seenMsgIds = {};
+        initialLoaded = false;
+        localDirtyBeforeLoad = false;
+        publishQueued = false;
+        sseOpen = false;
+        lastRemoteT = 0;
+        eventSources.forEach(function (es) { es.close(); });
+        eventSources = [];
+        orders = [];
+        nextNumber = 1;
+        editingId = null;
+        draft = freshDraft();
+        renderDraft();
+        renderList();
+        $("join-row").classList.add("hidden");
+        $("join-toggle").setAttribute("aria-expanded", "false");
+        $("join-input").value = "";
+        startSync();
+        toast("部屋 " + groupedRoom() + " に参加しました");
+      }
+      $("join-btn").addEventListener("click", joinRoom);
+      $("join-input").addEventListener("keydown", function (e) {
+        if (e.key === "Enter") joinRoom();
+      });
+
+      document.addEventListener("visibilitychange", function () {
+        if (!document.hidden && initialLoaded) fetchLatest(false);
+      });
+
+      /* ---------------- view switching ---------------- */
+      function showView(next) {
+        view = next;
+        $("view-step1").classList.toggle("hidden", next !== "step1");
+        $("view-step2").classList.toggle("hidden", next !== "step2");
+        $("view-list").classList.toggle("hidden", next !== "list");
+        $("bar-step1").classList.toggle("hidden", next !== "step1");
+        $("bar-step2").classList.toggle("hidden", next !== "step2");
+        $("bar-list").classList.toggle("hidden", next !== "list");
+        if (next === "list") {
+          $("tab-list").setAttribute("aria-current", "page");
+          $("tab-input").removeAttribute("aria-current");
+        } else {
+          $("tab-input").setAttribute("aria-current", "page");
+          $("tab-list").removeAttribute("aria-current");
+        }
+        window.scrollTo(0, 0);
+      }
+
+      $("tab-input").addEventListener("click", function () {
+        if (view === "list") showView("step1");
+      });
+      $("tab-list").addEventListener("click", function () { showView("list"); });
+      $("new-order").addEventListener("click", function () { showView("step1"); });
+
+      /* ---------------- kitchen (tablet) display ----------------
+         Remembered per device: the kitchen tablet reopens straight on
+         the order list with big cards; phones keep the normal layout. */
+      var kitchenMode = window.innerWidth >= 768;
+      try {
+        var kitchenPref = localStorage.getItem("senki-kitchen");
+        if (kitchenPref !== null) kitchenMode = kitchenPref === "1";
+      } catch (e) {}
+      function renderKitchenToggle() {
+        document.body.classList.toggle("kitchen", kitchenMode);
+        var btn = $("kitchen-toggle");
+        btn.setAttribute("aria-pressed", String(kitchenMode));
+        btn.textContent = kitchenMode ? "キッチン表示：ON" : "キッチン表示";
+      }
+      $("kitchen-toggle").addEventListener("click", function () {
+        kitchenMode = !kitchenMode;
+        try { localStorage.setItem("senki-kitchen", kitchenMode ? "1" : "0"); } catch (e) {}
+        renderKitchenToggle();
+        if (kitchenMode) showView("list");
+      });
+      renderKitchenToggle();
+
+      /* ---------------- toast ---------------- */
+      var toastTimer = null;
+      function toast(message, actionLabel, actionFn) {
+        $("toast-text").textContent = message;
+        var btn = $("toast-action");
+        if (actionLabel && actionFn) {
+          btn.textContent = actionLabel;
+          btn.classList.remove("hidden");
+          btn.onclick = function () { hideToast(); actionFn(); };
+        } else {
+          btn.classList.add("hidden");
+          btn.onclick = null;
+        }
+        $("toast").classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(hideToast, 6000);
+      }
+      function hideToast() {
+        $("toast").classList.remove("show");
+        clearTimeout(toastTimer);
+      }
+
+      /* ---------------- draft controls ---------------- */
+      function renderDraft() {
+        var intoBtns = $("into").querySelectorAll("button");
+        intoBtns.forEach(function (b) {
+          b.setAttribute("aria-pressed", String(b.dataset.type === draft.type));
+        });
+        if (menuEl.value !== draft.menu) menuEl.value = draft.menu;
+        renderChoices($("point-choices"), POINT_OPTIONS, draft.point);
+        renderChoices($("pay-groups"), PAY_OPTIONS, draft.pays);
+        $("submit-order").textContent = editingId ? "変更を保存" : "リストに追加して次へ";
+        var banner = $("edit-banner");
+        if (editingId) {
+          var editing = orders.find(function (o) { return o.id === editingId; });
+          $("edit-banner-text").textContent = "編集中 #" + (editing ? editing.number : "");
+          banner.classList.add("show");
+        } else {
+          banner.classList.remove("show");
+        }
+      }
+
+      function renderChoices(container, options, selected) {
+        container.querySelectorAll("button").forEach(function (b) {
+          b.setAttribute("aria-pressed", String(
+            Array.isArray(selected) ? selected.indexOf(b.dataset.value) >= 0
+                                   : b.dataset.value === selected));
+        });
+      }
+
+      function buildChoices(containerId, options, groupLabel, onPick) {
+        var container = $(containerId);
+        options.forEach(function (opt) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "choice";
+          b.dataset.value = opt;
+          b.textContent = opt;
+          b.setAttribute("aria-label", groupLabel + "：" + opt);
+          b.setAttribute("aria-pressed", "false");
+          b.addEventListener("click", function () { onPick(opt); renderDraft(); });
+          container.appendChild(b);
+        });
+      }
+
+      $("into").querySelectorAll("button").forEach(function (b) {
+        b.addEventListener("click", function () {
+          draft.type = b.dataset.type;
+          $("into").classList.remove("error");
+          clearStep1Error();
+          renderDraft();
+        });
+      });
+
+      menuEl.addEventListener("input", function () {
+        draft.menu = menuEl.value;
+        menuEl.classList.remove("error");
+        clearStep1Error();
+      });
+      $("menu-clear").addEventListener("click", function () {
+        draft.menu = "";
+        menuEl.value = "";
+      });
+
+      /* quick keys: append M / L / ホット / アイス to the current line */
+      function insertQuick(word) {
+        if (document.activeElement === menuEl) menuEl.blur();
+        var value = menuEl.value;
+        var start = value.length, end = value.length;
+        if (document.activeElement === menuEl && typeof menuEl.selectionStart === "number") {
+          start = menuEl.selectionStart;
+          end = menuEl.selectionEnd;
+        }
+        var before = value.slice(0, start);
+        var after = value.slice(end);
+        /* caret on an empty line (e.g. right after a preset): size/qty attach to the
+           item above; ホット/アイス start the next drink, so they stay on this line */
+        if (/(^|\n)[ \t]*$/.test(before) && before.trim()) {
+          var trimmed = before.replace(/[ \t\n]+$/, "");
+          after = before.slice(trimmed.length) + after;
+          before = trimmed;
+        }
+        var insert = word;
+        if (before && !/[\s\n]$/.test(before)) insert = " " + insert;
+        if (after && !/^[\s\n]/.test(after)) insert += " ";
+        menuEl.value = before + insert + after;
+        draft.menu = menuEl.value;
+        menuEl.classList.remove("error");
+        clearStep1Error();
+        var caret = before.length + insert.length;
+        if (document.activeElement === menuEl) { try { menuEl.setSelectionRange(caret, caret); } catch (e) { /* noop */ } }
+      }
+      /* option keys attach to the most recently entered item line */
+      function insertOption(word) {
+        if (document.activeElement === menuEl) menuEl.blur();
+        var lines = menuEl.value.split("\n");
+        var i = lines.length - 1;
+        while (i > 0 && !lines[i].trim()) i--;
+        if (lines[i].trim()) {
+          lines[i] = lines[i].replace(/\s+$/, "") + " " + word;
+          menuEl.value = lines.join("\n");
+        } else {
+          menuEl.value = word;
+        }
+        draft.menu = menuEl.value;
+        menuEl.classList.remove("error");
+        clearStep1Error();
+        if (document.activeElement === menuEl) { try { menuEl.setSelectionRange(menuEl.value.length, menuEl.value.length); } catch (e) { /* noop */ } }
+      }
+      document.querySelectorAll("[data-opt]").forEach(function (b) {
+        var down = null;
+        b.addEventListener("pointerdown", function (e) {
+          e.preventDefault();
+          down = { x: e.clientX, y: e.clientY };
+        });
+        b.addEventListener("pointerup", function (e) {
+          if (!down) return;
+          var moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+          down = null;
+          if (moved < 10) insertOption(b.dataset.opt);
+        });
+        b.addEventListener("pointercancel", function () { down = null; });
+        b.addEventListener("click", function (e) {
+          if (e.detail === 0) insertOption(b.dataset.opt);
+        });
+      });
+      document.querySelectorAll("[data-quick]").forEach(function (b) {
+        var down = null;
+        b.addEventListener("pointerdown", function (e) {
+          e.preventDefault(); /* keep textarea focus / keyboard open */
+          down = { x: e.clientX, y: e.clientY };
+        });
+        b.addEventListener("pointerup", function (e) {
+          if (!down) return;
+          var moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+          down = null;
+          if (moved < 10) insertQuick(b.dataset.quick);
+        });
+        b.addEventListener("pointercancel", function () { down = null; });
+        b.addEventListener("click", function (e) {
+          if (e.detail === 0) insertQuick(b.dataset.quick);
+        });
+      });
+
+      $("opt-toggle").addEventListener("pointerdown", function (e) { e.preventDefault(); });
+      $("opt-toggle").addEventListener("click", function () {
+        var panel = $("opt-panel");
+        var open = panel.classList.toggle("hidden") === false;
+        $("opt-toggle").setAttribute("aria-expanded", open ? "true" : "false");
+        $("opt-toggle").textContent = open ? "オプション ▴" : "オプション ▾";
+      });
+
+      buildChoices("point-choices", POINT_OPTIONS, "ポイントカード", function (opt) {
+        draft.point = opt;
+      });
+      /* 支払方法: one labelled choice grid per category */
+      PAY_GROUPS.forEach(function (group, gi) {
+        var label = document.createElement("div");
+        label.className = "pay-group-label";
+        label.textContent = group[0];
+        $("pay-groups").appendChild(label);
+        var grid = document.createElement("div");
+        grid.className = "choices" +
+          (group[1].length === 1 ? " cols-1" : group[1].length % 2 === 0 ? " cols-2" : "");
+        grid.id = "pay-choices-" + gi;
+        $("pay-groups").appendChild(grid);
+        buildChoices(grid.id, group[1], "支払方法", function (opt) {
+          var i = draft.pays.indexOf(opt);
+          if (i >= 0) {
+            draft.pays.splice(i, 1);
+          } else {
+            draft.pays.push(opt);
+            draft.pays.sort(function (a, b) {
+              return PAY_OPTIONS.indexOf(a) - PAY_OPTIONS.indexOf(b);
+            });
+          }
+          $("pay-section").classList.remove("error");
+        });
+      });
+
+      /* ---------------- presets (mis-tap guard) ---------------- */
+      function insertPreset(name, wasFocused) {
+        var value = menuEl.value;
+        var start, end;
+        if (wasFocused && typeof menuEl.selectionStart === "number") {
+          start = menuEl.selectionStart;
+          end = menuEl.selectionEnd;
+        } else {
+          start = end = value.length;
+        }
+        var before = value.slice(0, start);
+        var after = value.slice(end);
+        var insert = name;
+        if (before && !before.endsWith("\n")) insert = "\n" + insert;
+        insert += "\n";
+        if (after.startsWith("\n")) insert = insert.slice(0, -1);
+        menuEl.value = before + insert + after;
+        draft.menu = menuEl.value;
+        menuEl.classList.remove("error");
+        clearStep1Error();
+        var caret = before.length + insert.length;
+        if (wasFocused) {
+          menuEl.focus();
+          if (document.activeElement === menuEl) { try { menuEl.setSelectionRange(caret, caret); } catch (e) { /* noop */ } }
+        }
+      }
+
+      function buildPresets(containerId, names) {
+        var container = $(containerId);
+        names.forEach(function (name, i) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "preset" + (names.length % 2 === 1 && i === names.length - 1 ? " wide" : "");
+          b.textContent = name;
+          var down = null;
+          b.addEventListener("pointerdown", function (e) {
+            down = {
+              x: e.clientX, y: e.clientY,
+              wasFocused: document.activeElement === menuEl
+            };
+          });
+          b.addEventListener("pointerup", function (e) {
+            if (!down) return;
+            var moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+            var wasFocused = down.wasFocused;
+            down = null;
+            /* only a near-stationary tap counts, so scrolling never inserts */
+            if (moved < 10) insertPreset(name, wasFocused);
+          });
+          b.addEventListener("pointercancel", function () { down = null; });
+          b.addEventListener("click", function (e) {
+            if (e.detail === 0) insertPreset(name, document.activeElement === menuEl);
+          });
+          container.appendChild(b);
+        });
+      }
+      buildPresets("preset-grid-d1", PRESETS_D1);
+      buildPresets("preset-grid-d2", PRESETS_D2);
+      buildPresets("preset-grid-d3", PRESETS_D3);
+      buildPresets("preset-grid-1", PRESETS_1);
+      buildPresets("preset-grid-2", PRESETS_2);
+      buildPresets("preset-grid-3", PRESETS_3);
+
+      /* ---------------- step navigation ---------------- */
+      function clearStep1Error() {
+        $("step1-error").classList.remove("show");
+      }
+      /* ---- organize messy menu text: drinks first, then food ----
+         Each drink line becomes ホット/アイス 商品名 サイズ ×個数.
+         ブレンド/アメリカン/エスプレッソ are hot only, so no ホット is written; アメリカン/エスプレッソ are M only, so no size is written. */
+      var FOOD_WORDS = ["サンド", "ドッグ", "トースト", "ケーキ", "タルト", "クレープ",
+        "カルツォーネ", "ジャーマン", "レタス", "ツナ", "ローストビーフ", "大豆",
+        "フレンチ", "モンブラン", "ドバイチョコ", "プリン", "クッキー", "マフィン",
+        "スコーン", "ベーグル", "クロワッサン", "ドーナツ"];
+      var DRINK_WORDS = ["ブレンド", "アメリカン", "エスプレッソ", "ラテ", "コーヒー",
+        "カフェ", "抹茶", "豆乳", "紅茶", "ティー", "ココア", "ミルク", "ジュース",
+        "ソーダ", "フロート", "シェイク", "スムージー", "チャイ", "ほうじ茶",
+        "ウーロン", "オレ", "モカ", "カプチーノ", "マキアート", "レモネード", "カルピス"];
+      /* options staff type freehand; organizer wraps them in 【】 so the
+         list can render them as red chips. No extra UI buttons. */
+      /* hand-typed 食材+抜き/なし/多め/少なめ/追加 also becomes a chip */
+      var OPTION_INGREDIENTS = ["マスタード", "マヨネーズ", "ケチャップ", "ドレッシング",
+        "レタス", "トマト", "玉ねぎ", "たまねぎ", "オニオン", "ピクルス", "チーズ",
+        "ハム", "たまご", "卵", "ツナ", "マヨ", "ソース", "シロップ", "ガムシロ",
+        "ミルク", "クリーム", "レモン", "きゅうり", "キャベツ", "ベーコン",
+        "ソーセージ", "からし", "カラシ", "わさび", "こしょう", "胡椒", "バター",
+        "ジャム", "はちみつ", "蜂蜜", "シナモン", "塩", "砂糖", "氷"];
+      var OPTION_WORDS = ["ハーフカット", "ハーフカート", "ジャム"];
+      OPTION_INGREDIENTS.forEach(function (ing) {
+        ["抜き", "なし", "多め", "少なめ", "追加"].forEach(function (suf) {
+          OPTION_WORDS.push(ing + suf);
+        });
+      });
+      OPTION_WORDS.sort(function (a, b) { return b.length - a.length; });
+      function organizeLine(raw) {
+        var s = raw.trim()
+          .replace(/[０-９ＳＭＬｓｍｌ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+          .replace(/　/g, " ");
+        if (!s) return null;
+        [["ぶれんど","ブレンド"],["あめりかん","アメリカン"],["えすぷれっそ","エスプレッソ"],
+         ["かふぇらて","カフェラテ"],["こーひー","コーヒー"],["まっちゃ","抹茶"],
+         ["とうにゅう","豆乳"],["あいす","アイス"],["温かい","ホット"],["あたたかい","ホット"],
+         ["冷たい","アイス"],["つめたい","アイス"]].forEach(function (pair) {
+          s = s.split(pair[0]).join(pair[1]);
+        });
+        s = s.replace(/[/／・]/g, " ");
+        var opts = [];
+        s = s.replace(/【([^】]+)】/g, function (_, w) { opts.push(w.trim()); return " "; });
+        s = s.replace(/【([^】\s]+)/g, function (_, w) { opts.push(w.trim()); return " "; });
+        s = s.replace(/[()（）]/g, " ");
+        for (var og = 0; og < 10; og++) {
+          var best = null, bestAt = -1;
+          OPTION_WORDS.forEach(function (w) {
+            var at = s.indexOf(w);
+            if (at >= 0 && (bestAt < 0 || at < bestAt || (at === bestAt && w.length > best.length))) {
+              best = w; bestAt = at;
+            }
+          });
+          if (!best) break;
+          opts.push(best === "ハーフカート" ? "ハーフカット" : best);
+          s = s.slice(0, bestAt) + " " + s.slice(bestAt + best.length);
+        }
+        s = s.split(/\s+/).filter(function (tok) {
+          if (/^[ぁ-んァ-ヶー一-龠]{1,8}(抜き|なし|多め|少なめ|追加)$/.test(tok)) {
+            opts.push(tok);
+            return false;
+          }
+          return tok !== "";
+        }).join(" ");
+        var optText = opts.map(function (w) { return "【" + w + "】"; }).join(" ");
+        var qty = null, m;
+        s = s.replace(/(一つ|二つ|三つ|四つ|五つ|六つ|七つ|八つ|九つ|十)/g, function (w) {
+          return " " + ("一二三四五六七八九十".indexOf(w.charAt(0)) + 1) + "つ ";
+        });
+        for (var guard = 0; guard < 5; guard++) {
+          if ((m = s.match(/[×xX]\s*(\d+(?:\.\d+)?)/)) || (m = s.match(/(\d+)\s*(?:つ|個|杯|本|コ)(?=\s|$)/)) ||
+              (m = s.match(/(^|\s)-?(\d+)(?=\s|$)/))) {
+            qty = Math.round(Number(m[m.length - 1]));
+            s = (s.slice(0, m.index) + " " + s.slice(m.index + m[0].length)).trim();
+          } else break;
+        }
+        if (qty === null && (m = s.match(/^(\d+)\s*(?=[^\d\s])/))) {
+          qty = Number(m[1]); s = s.slice(m[0].length).trim();
+        } else if (qty === null && (m = s.match(/([^\d\s])(\d{1,2})$/))) {
+          qty = Number(m[2]); s = s.slice(0, m.index + 1).trim();
+        }
+        var temp = null, nameHasTemp = false;
+        if ((m = s.match(/^アイス(コーヒー|ティー)/))) {
+          temp = "アイス"; nameHasTemp = true;
+          s = m[0] + " " + s.slice(m[0].length).replace(/ホット|アイス/g, " ");
+          s = s.replace(/\s+/g, " ").trim();
+        } else {
+          while ((m = s.match(/ホット|アイス/))) {
+            temp = m[0];
+            s = (s.slice(0, m.index) + " " + s.slice(m.index + m[0].length)).trim();
+          }
+        }
+        var size = null;
+        for (var sg = 0; sg < 4; sg++) {
+          if ((m = s.match(/(^|\s)(XL|xl|[SMLsml])(\s|$)/))) {
+            size = m[2].toUpperCase(); s = (s.slice(0, m.index) + " " + s.slice(m.index + m[0].length)).trim();
+          } else if ((m = s.match(/^(XL|xl|[SMLsml])(?=[ぁ-んァ-ヶ一-龠])/))) {
+            size = m[1].toUpperCase(); s = s.slice(m[1].length).trim();
+          } else if ((m = s.match(/([ぁ-んァ-ヶ一-龠])(XL|xl|[SMLsml])$/))) {
+            size = m[2].toUpperCase(); s = s.slice(0, s.length - m[2].length).trim();
+          } else break;
+        }
+        var name = s.replace(/\s+/g, "");
+        var ABBREV = {"沖縄黒糖ラテ": "黒糖ラテ", "りんご香るロイヤルミルクティー": "りんごロイヤル",
+          "温州みかんジュース": "みかんジュース", "国産りんごジュース": "りんごジュース",
+          "タピオカ黒糖ミルク": "タピオカ黒糖", "タピオカロイヤルミルクティー": "タピオカロイヤル"};
+        if (ABBREV[name]) name = ABBREV[name];
+        var qtyText = qty && qty > 1 ? "×" + qty : null;
+        if (!name) {
+          if (temp === "アイス") {
+            return { kind: "drink", text: [(size ? size + "・" : "") + "アイスコーヒー", optText || null, qtyText].filter(Boolean).join(" ") };
+          }
+          if (temp || size) {
+            return { kind: "other", text: [temp, size, optText || null, qtyText].filter(Boolean).join(" ") };
+          }
+          return { kind: "other", text: optText || raw.trim() };
+        }
+        if (name.indexOf("ブレンド") >= 0) { temp = null; nameHasTemp = false; }
+        if (name.indexOf("アメリカン") >= 0) { temp = null; nameHasTemp = false; size = null; }
+        if (name.indexOf("エスプレッソ") >= 0) { temp = null; nameHasTemp = false; size = null; }
+        if (SOFT_PATTERN.test(name)) {
+          return { kind: "food", text: [name, optText || null, qtyText].filter(Boolean).join(" ") };
+        }
+        var foods = PRESETS_1.concat(PRESETS_2, PRESETS_3);
+        var isFood = foods.indexOf(name) >= 0;
+        var isDrink = DRINK_WORDS.some(function (w) { return name.indexOf(w) >= 0; });
+        if (!isFood && !isDrink) {
+          isFood = FOOD_WORDS.some(function (w) { return name.indexOf(w) >= 0; });
+        }
+        if (!isFood && !isDrink && !temp && !size) {
+          return { kind: "other", text: [name, optText || null, qtyText].filter(Boolean).join(" ") };
+        }
+        if (isFood) { /* exact preset (e.g. ミルクレープ) is food even if it contains a drink word */
+          return { kind: "food", text: [name, optText || null, qtyText].filter(Boolean).join(" ") }; /* food has no size */
+        }
+        var prefix = [size, nameHasTemp ? null : temp].filter(Boolean).join("・");
+        return {
+          kind: "drink",
+          text: [(prefix ? prefix + (temp && !nameHasTemp ? " " : "・") : "") + name, optText || null, qtyText].filter(Boolean).join(" ")
+        };
+      }
+      function organizeMenu(text) {
+        var entries = [], pendingOpt = null;
+        function attachOpt(entry, opt) {
+          entry.text = / ×\d+$/.test(entry.text)
+            ? entry.text.replace(/( ×\d+)$/, " " + opt + "$1")
+            : entry.text + " " + opt;
+        }
+        text.split("\n").forEach(function (line) {
+          var r = organizeLine(line);
+          if (!r) return;
+          /* option-only line: attach to the item above it, qty stays last;
+             at the very top it waits and attaches to the next item */
+          if (/^【[^】]+】( 【[^】]+】)*$/.test(r.text)) {
+            if (entries.length) attachOpt(entries[entries.length - 1], r.text);
+            else pendingOpt = pendingOpt ? pendingOpt + " " + r.text : r.text;
+            return;
+          }
+          if (pendingOpt) { attachOpt(r, pendingOpt); pendingOpt = null; }
+          entries.push(r);
+        });
+        if (pendingOpt) entries.push({ kind: "other", text: pendingOpt });
+        /* merge completely identical items (same temp/size/options) by
+           summing quantities; different sizes never merge */
+        var merged = [], byKey = {};
+        entries.forEach(function (r) {
+          var m = /^(.*) ×(\d+)$/.exec(r.text);
+          var key = r.kind + "|" + (m ? m[1] : r.text);
+          var qty = m ? parseInt(m[2], 10) : 1;
+          if (byKey[key]) {
+            byKey[key].qty += qty;
+          } else {
+            var e = { kind: r.kind, base: m ? m[1] : r.text, qty: qty, hadQty: !!m };
+            byKey[key] = e;
+            merged.push(e);
+          }
+        });
+        /* order: drinks, food, cake, soft-serve, others (stable within) */
+        function rank(e) {
+          if (e.kind === "drink") return 0;
+          var cat = menuCategory(e.base);
+          if (cat === "cat-food") return 1;
+          if (cat === "cat-cake") return 2;
+          if (cat === "cat-soft") return 3;
+          return e.kind === "food" ? 1 : 4;
+        }
+        return merged
+          .map(function (e, i) { return { e: e, i: i, r: rank(e) }; })
+          .sort(function (a, b) { return a.r - b.r || a.i - b.i; })
+          .map(function (x) {
+            return x.e.qty > 1 || x.e.hadQty ? x.e.base + " ×" + x.e.qty : x.e.base;
+          })
+          .join("\n");
+      }
+
+      $("to-step2").addEventListener("click", function () {
+        draft.menu = organizeMenu(menuEl.value);
+        menuEl.value = draft.menu;
+        var problems = [];
+        if (!draft.type) { problems.push("IN／TO"); $("into").classList.add("error"); }
+        if (!draft.menu.trim()) { problems.push("メニュー"); menuEl.classList.add("error"); }
+        if (problems.length) {
+          var err = $("step1-error");
+          err.textContent = problems.join("と") + "を入力してください";
+          err.classList.add("show");
+          err.scrollIntoView({ block: "center" });
+          return;
+        }
+        clearStep1Error();
+        renderSummary();
+        showView("step2");
+      });
+      $("back-step1").addEventListener("click", function () { showView("step1"); });
+
+      var CAKE_WORDS = ["ドバイチョコ", "チーズケーキ", "モンブラン", "タルト",
+        "ミルクレープ", "ケーキ", "プリン", "キャラメル", "チーズムース", "ムース", "シナモロール"];
+      var SOFT_WORDS = ["ソフトクリーム", "ソフト", "サンデー", "パフェ"];
+      /* soft-serve shorthand: コーンソフト / カップソフト / カップ黒糖 / コーン抹茶 etc.
+         (container コーン|カップ + flavour ミルク|チョコ|黒糖|抹茶|マロン, either order) */
+      var SOFT_PATTERN = /^(コーン|カップ)(ソフトクリーム|ソフト|ミルク|チョコ|黒糖|抹茶|マロン)?$|^(ミルク|チョコ|黒糖|抹茶|マロン)(コーン|カップ)$/;
+      function menuCategory(line) {
+        var name = line.replace(/【[^】]+】/g, "").replace(/ ×\d+$/, "").trim();
+        if (SOFT_WORDS.some(function (w) { return name.indexOf(w) >= 0; }) ||
+            SOFT_PATTERN.test(name.replace(/\s/g, ""))) return "cat-soft";
+        if (CAKE_WORDS.some(function (w) { return name.indexOf(w) >= 0; }) &&
+            !/ラテ|コーヒー|ティー/.test(name)) return "cat-cake";
+        if (FOOD_WORDS.some(function (w) { return name.indexOf(w) >= 0; })) return "cat-food";
+        return "";
+      }
+      function renderMenuText(el, text) {
+        el.textContent = "";
+        String(text).split("\n").forEach(function (line) {
+          if (!line.trim()) return;
+          var row = document.createElement("span");
+          row.className = "menu-line " + menuCategory(line);
+          line.split(/(【[^】]+】)/g).forEach(function (part) {
+            if (!part) return;
+            if (part.charAt(0) === "【") {
+              var chip = document.createElement("span");
+              chip.className = "opt-chip";
+              chip.textContent = part.slice(1, -1);
+              row.appendChild(chip);
+            } else {
+              row.appendChild(document.createTextNode(part));
+            }
+          });
+          el.appendChild(row);
+        });
+      }
+      function renderSummary() {
+        var num = editingId
+          ? (orders.find(function (o) { return o.id === editingId; }) || {}).number
+          : nextNumber;
+        $("summary-num").textContent = "#" + num;
+        var badge = $("summary-badge");
+        badge.className = "badge " + (draft.type === "IN" ? "in" : "to");
+        badge.textContent = draft.type === "IN" ? "IN 店内" : "TO 持ち帰り";
+        renderMenuText($("summary-menu"), draft.menu.trim());
+      }
+
+      /* ---------------- submit / edit ---------------- */
+      $("submit-order").addEventListener("click", function () {
+        if (!draft.pays.length) {
+          $("pay-section").classList.add("error");
+          $("pay-section").scrollIntoView({ behavior: "smooth", block: "center" });
+          toast("支払方法を選んでください");
+          return;
+        }
+        var data = {
+          type: draft.type,
+          menu: draft.menu.trim(),
+          point: draft.point,
+          pays: draft.pays.slice()
+        };
+        if (editingId) {
+          var target = orders.find(function (o) { return o.id === editingId; });
+          if (target) Object.assign(target, data);
+          var num = target ? target.number : "";
+          editingId = null;
+          draft = freshDraft();
+          renderDraft();
+          renderList();
+          publish();
+          showView("list");
+          toast("#" + num + " を保存しました");
+        } else {
+          var order = Object.assign({ id: Date.now() + "-" + nextNumber, number: nextNumber }, data);
+          nextNumber = wrapNumber(nextNumber + 1);
+          orders.push(order);
+          draft = freshDraft();
+          renderDraft();
+          renderList();
+          publish();
+          playConfirm();
+          showView("step1");
+          toast("#" + order.number + " をリストに追加しました", "リストを見る", function () {
+            showView("list");
+          });
+        }
+      });
+
+      $("edit-cancel").addEventListener("click", function () {
+        editingId = null;
+        draft = freshDraft();
+        renderDraft();
+        showView("list");
+      });
+
+      function startEdit(order) {
+        editingId = order.id;
+        draft = {
+          type: order.type, menu: order.menu, point: order.point,
+          pays: (order.pays || []).slice()
+        };
+        $("into").classList.remove("error");
+        menuEl.classList.remove("error");
+        clearStep1Error();
+        renderDraft();
+        showView("step1");
+      }
+
+      /* ---------------- list ---------------- */
+      function copyText(text, doneMessage) {
+        function fallback() {
+          var ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          var ok = false;
+          try { ok = document.execCommand("copy"); } catch (e) { ok = false; }
+          document.body.removeChild(ta);
+          toast(ok ? doneMessage : "コピーできませんでした");
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () {
+            toast(doneMessage);
+          }, fallback);
+        } else {
+          fallback();
+        }
+      }
+
+      function removeOrder(order, verb) {
+        var index = orders.indexOf(order);
+        if (index < 0) return;
+        orders.splice(index, 1);
+        if (editingId === order.id) {
+          editingId = null;
+          draft = freshDraft();
+          renderDraft();
+        }
+        renderList();
+        publish();
+        toast("#" + order.number + " を" + verb + "しました", "元に戻す", function () {
+          orders.splice(Math.min(index, orders.length), 0, order);
+          renderList();
+          publish();
+        });
+      }
+
+      function renderList() {
+        $("list-count").textContent = String(orders.length);
+        $("next-num").textContent = "次の番号 #" + nextNumber;
+        $("clear-all").disabled = orders.length === 0 && nextNumber === 1;
+        $("empty").classList.toggle("hidden", orders.length !== 0);
+
+        var container = $("orders");
+        container.textContent = "";
+        orders.forEach(function (o) {
+          var card = document.createElement("article");
+          card.className = "order" + (flashIds[o.id] ? " new-arrival" : "") + (o.printed ? " printed" : "");
+
+          var head = document.createElement("div");
+          head.className = "order-head";
+          var num = document.createElement("span");
+          num.className = "order-num";
+          num.textContent = "#" + o.number;
+          var badge = document.createElement("span");
+          badge.className = "badge " + (o.type === "IN" ? "in" : "to");
+          badge.textContent = o.type;
+          head.appendChild(num);
+          head.appendChild(badge);
+          if (o.printed) {
+            if (o.dupWarn) {
+              var dupBadge = document.createElement("span");
+              dupBadge.className = "badge dup";
+              dupBadge.textContent = "重複";
+              head.appendChild(dupBadge);
+            }
+          }
+          card.appendChild(head);
+
+          var menu = document.createElement("p");
+          menu.className = "order-menu";
+          renderMenuText(menu, o.menu);
+          if (o.menu.indexOf("【") >= 0) card.classList.add("has-opt");
+          card.appendChild(menu);
+
+          var meta = document.createElement("p");
+          meta.className = "order-meta";
+          [["ポイント", o.point], ["支払", (o.pays && o.pays.length ? o.pays.join("＋") : "未選択")]].forEach(function (pair, i) {
+            if (i > 0) {
+              var sep = document.createElement("span");
+              sep.className = "sep";
+              sep.textContent = "／";
+              meta.appendChild(sep);
+            }
+            var item = document.createElement("span");
+            item.className = "pair";
+            var label = document.createElement("span");
+            label.className = "label";
+            label.textContent = pair[0] + "：";
+            item.appendChild(label);
+            item.appendChild(document.createTextNode(pair[1]));
+            meta.appendChild(item);
+          });
+          card.appendChild(meta);
+
+          var actions = document.createElement("div");
+          actions.className = "order-actions";
+          var editBtn = document.createElement("button");
+          editBtn.type = "button";
+          editBtn.textContent = "編集";
+          editBtn.addEventListener("click", function () { startEdit(o); });
+          var delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "del";
+          delBtn.textContent = "削除";
+          delBtn.addEventListener("click", function () { removeOrder(o, "削除"); });
+          var doneBtn = document.createElement("button");
+          doneBtn.type = "button";
+          doneBtn.className = "btn-done";
+          doneBtn.textContent = o.printed ? "伝票出力済を戻す" : "✓ 完了";
+          doneBtn.addEventListener("click", function () {
+            if (o.printed) {
+              o.printed = false;
+              o.dupWarn = false;
+              renderList();
+              publish();
+              toast("#" + o.number + " の伝票出力済を戻しました");
+              return;
+            }
+            /* keep only the latest printed order; warn if it duplicates it */
+            var prevPrinted = orders.filter(function (x) { return x.printed && x.id !== o.id; });
+            var dup = prevPrinted.some(function (x) {
+              return x.type === o.type && x.menu === o.menu;
+            });
+            orders = orders.filter(function (x) { return !x.printed || x.id === o.id; });
+            o.printed = true;
+            o.dupWarn = dup;
+            renderList();
+            publish();
+            toast(dup
+              ? "⚠ #" + o.number + " は直前の伝票出力済と内容が同じです（重複かも）"
+              : "#" + o.number + " を伝票出力済にしました");
+          });
+          actions.appendChild(editBtn);
+          actions.appendChild(delBtn);
+          actions.appendChild(doneBtn);
+          card.appendChild(actions);
+
+          container.appendChild(card);
+        });
+      }
+
+      /* ---------------- clear all ---------------- */
+      $("clear-all").addEventListener("click", function () {
+        $("modal-desc").textContent = orders.length
+          ? "注文リストの" + orders.length + "件をすべて消して、番号を #1 に戻します。"
+          : "番号を #1 に戻します。";
+        $("modal-back").classList.add("show");
+      });
+      $("modal-cancel").addEventListener("click", function () {
+        $("modal-back").classList.remove("show");
+      });
+      $("modal-back").addEventListener("click", function (e) {
+        if (e.target === $("modal-back")) $("modal-back").classList.remove("show");
+      });
+      $("modal-ok").addEventListener("click", function () {
+        $("modal-back").classList.remove("show");
+        var savedOrders = orders;
+        var savedNext = nextNumber;
+        orders = [];
+        nextNumber = 1;
+        if (editingId) {
+          editingId = null;
+          draft = freshDraft();
+          renderDraft();
+        }
+        renderList();
+        publish();
+        toast("全消去して番号を #1 に戻しました", "元に戻す", function () {
+          orders = savedOrders;
+          nextNumber = savedNext;
+          renderList();
+          publish();
+        });
+      });
+
+      renderDraft();
+      renderList();
+      showView(kitchenMode ? "list" : "step1");
+      startSync();
+    </script>
+  </body>
+</html>
