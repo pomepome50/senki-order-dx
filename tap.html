@@ -559,7 +559,29 @@
       @media (prefers-reduced-motion: no-preference) {
         .preset, .choice, .into button, .tab { transition: background-color 0.12s, border-color 0.12s; }
       }
-    </style>
+    
+      /* Digital Agency Design System (DADS) based */
+      :root{--dads-blue-900:#0017c1;--dads-blue-1000:#0013a8;--dads-blue-50:#e8f1fe;--dads-gray-900:#1a1a1a;--dads-gray-700:#4d4d4d;--dads-gray-600:#666;--dads-gray-100:#f2f2f2;--dads-error:#d32f2f;--dads-yellow-300:#ffd43d}
+      body{background:#fff!important;color:var(--dads-gray-900);font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN",sans-serif;font-size:16px;line-height:1.7}
+      button{border-radius:8px!important}
+      button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible{outline:4px solid #000!important;outline-offset:2px;box-shadow:0 0 0 2px var(--dads-yellow-300)!important}
+      .btn-primary{background:var(--dads-blue-900)!important;color:#fff!important;border:1px solid var(--dads-blue-900)!important;min-height:56px}
+      .btn-primary:hover{background:var(--dads-blue-1000)!important;text-decoration:underline}
+      .btn-back,.cancel{background:#fff!important;color:var(--dads-blue-900)!important;border:1px solid var(--dads-blue-900)!important}
+      .tabs{background:#fff!important;border-bottom:2px solid var(--dads-gray-100);border-radius:0!important}
+      .tab{background:transparent!important;color:var(--dads-gray-700)!important;border:none!important;border-radius:8px 8px 0 0!important}
+      .tab[aria-current="page"]{color:var(--dads-blue-900)!important;box-shadow:inset 0 -4px 0 var(--dads-blue-900);background:transparent!important}
+      .into button{background:#fff!important;border:1px solid var(--dads-gray-600)!important;color:var(--dads-gray-900)!important;border-radius:8px!important}
+      .into button.on{background:var(--dads-blue-50)!important;border:2px solid var(--dads-blue-900)!important;color:var(--dads-blue-900)!important}
+      .preset-grid button,.quick-keys button,.choices button{background:#fff!important;border:1px solid var(--dads-gray-600)!important;color:var(--dads-gray-900)!important;border-radius:8px!important;min-height:48px}
+      .choices button.on{background:var(--dads-blue-50)!important;border:2px solid var(--dads-blue-900)!important;color:var(--dads-blue-900)!important}
+      textarea,input[type="text"]{background:#fff!important;border:1px solid var(--dads-gray-600)!important;border-radius:8px!important;color:var(--dads-gray-900)!important}
+      .card,.order-card,.summary{background:#fff!important;border:1px solid #d9d9d9!important;border-radius:16px!important;box-shadow:none!important}
+      .badge{border-radius:4px!important}
+      .toast{background:var(--dads-gray-900)!important;color:#fff!important;border-radius:8px!important}
+      .sync-bar{background:#fff!important;border-bottom:1px solid #d9d9d9!important;color:var(--dads-gray-700)!important}
+      .preset-sep{color:var(--dads-gray-700)!important}
+</style>
   </head>
   <body>
     <div class="wrap">
