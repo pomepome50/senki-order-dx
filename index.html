@@ -585,6 +585,11 @@
       /* blue-fill-keys */
       .choice[aria-pressed="true"]{background:var(--shr-main)!important;color:#fff!important;border:3px solid var(--shr-main)!important;box-shadow:0 2px 8px rgba(0,119,199,.35)}
       button.flash{background:var(--shr-main)!important;color:#fff!important;border-color:var(--shr-main)!important}
+
+      /* sticky-menu-bar */
+      #menu-sticky{position:sticky;top:8px;z-index:60;background:#fff;border:2px solid var(--shr-main);border-radius:8px;padding:8px 12px;margin:0 0 12px;font-size:15px;line-height:1.5;white-space:pre-wrap;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+      #menu-sticky .lbl{font-size:12px;color:var(--shr-main);font-weight:700;display:block}
+      #menu-sticky.empty{border-color:var(--shr-border);color:#888}
 </style>
   </head>
   <body>
@@ -626,7 +631,8 @@
           <span><span class="dot">2</span> ポイント・支払い</span>
         </p>
 
-        <section class="card" aria-label="店内・持ち帰り">
+        <div id="menu-sticky" class="empty"><span class="lbl">入力中のメニュー</span><span id="menu-sticky-text">（未入力）</span></div>
+<section class="card" aria-label="店内・持ち帰り">
           <div class="into" id="into">
             <button type="button" data-type="IN" aria-pressed="false">
               <span class="big">IN</span><span class="small">店内</span>
@@ -2140,12 +2146,30 @@
       showView(kitchenMode ? "list" : "step1");
       startSync();
     
-      document.addEventListener("pointerdown", function (e) {
-        var b = e.target.closest && e.target.closest(".preset,[data-quick],[data-opt],.choice");
-        if (!b) return;
-        b.classList.add("flash");
-        setTimeout(function () { b.classList.remove("flash"); }, 600);
-      });
+      (function(){
+        var down=null;
+        document.addEventListener("pointerdown", function (e) {
+          var b = e.target.closest && e.target.closest(".preset,[data-quick],[data-opt],.choice");
+          down = b ? {b:b,x:e.clientX,y:e.clientY} : null;
+        });
+        document.addEventListener("pointerup", function (e) {
+          if(!down) return;
+          var moved=Math.hypot(e.clientX-down.x,e.clientY-down.y), b=down.b; down=null;
+          if(moved<10){ b.classList.add("flash"); setTimeout(function(){b.classList.remove("flash");},600); }
+        });
+        document.addEventListener("pointercancel", function(){ down=null; });
+      })();
+
+      (function(){
+        var bar=document.getElementById("menu-sticky"), txt=document.getElementById("menu-sticky-text"), menu=document.getElementById("menu");
+        if(!bar||!menu) return;
+        setInterval(function(){
+          var v=(menu.value||"").trim();
+          var show=v||"（未入力）";
+          if(txt.textContent!==show) txt.textContent=show;
+          bar.classList.toggle("empty",!v);
+        },250);
+      })();
 </script>
   </body>
 </html>
