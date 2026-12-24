@@ -601,6 +601,9 @@
       #menu-sticky .sticky-main{max-height:4.6em;overflow-y:auto}
       .sticky-quick{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:100%}
       .sticky-quick button{min-height:44px;padding:4px 2px;font-size:15px;font-weight:700;background:#fff;border:1px solid var(--shr-border);border-radius:6px;color:var(--shr-text);cursor:pointer;touch-action:manipulation}
+      /* selectable lines in sticky bar */
+      .sticky-line{display:block;padding:3px 6px;border-radius:4px;cursor:pointer;touch-action:manipulation}
+      .sticky-line.selected{background:#e6f4fb;outline:2px solid var(--shr-main);font-weight:700}
       .sync-note,.sound-note{display:none}
       body.notes-open .sync-note,body.notes-open .sound-note{display:block}
       .sound-note.needs-tap{display:block}
@@ -648,7 +651,7 @@
           <span><span class="dot">2</span> ポイント・支払い</span>
         </p>
 
-        <div id="menu-sticky" class="empty"><div class="sticky-main"><span class="lbl">入力中のメニュー</span><span id="menu-sticky-text">（未入力）</span></div><button type="button" id="menu-del-last">最後の1品を消す</button><div class="sticky-quick" aria-label="サイズ・温度・個数キー"><button type="button" data-quick="M">M</button><button type="button" data-quick="L">L</button><button type="button" data-quick="ホット">ホット</button><button type="button" data-quick="アイス">アイス</button><button type="button" data-quick="×2">×2</button><button type="button" data-quick="×3">×3</button></div></div>
+        <div id="menu-sticky" class="empty"><div class="sticky-main"><span class="lbl">入力中のメニュー（行タップで選択）</span><span id="menu-sticky-text">（未入力）</span></div><button type="button" id="menu-del-last">最後の1品を消す</button><div class="sticky-quick" aria-label="サイズ・温度・個数キー"><button type="button" data-quick="M">M</button><button type="button" data-quick="L">L</button><button type="button" data-quick="ホット">ホット</button><button type="button" data-quick="アイス">アイス</button><button type="button" data-quick="×2">×2</button><button type="button" data-quick="×3">×3</button></div></div>
 <section class="card" aria-label="店内・持ち帰り">
           <div class="into" id="into">
             <button type="button" data-type="IN" aria-pressed="false">
@@ -839,7 +842,7 @@
       var draft = freshDraft();
 
       function freshDraft() {
-        return { type: null, menu: "", point: "POS完結", pays: [] };
+        return { type: null, menu: "", point: "なし", pays: [] };
       }
 
       function $(id) { return document.getElementById(id); }
@@ -1583,9 +1586,79 @@
         if (!editingId) clearSavedDraft();
       });
 
+      /* ---- line selection in sticky bar ----
+         Tap a line in the sticky bar to select it; quick keys then apply to
+         that line instead of the last line. Tap the same line again (or the
+         line disappears / its text changes elsewhere) to clear selection,
+         which restores the default last-line behaviour. */
+      var selectedLineIndex = -1;
+      var selectedLineText = null;
+      function clearLineSelection() {
+        selectedLineIndex = -1;
+        selectedLineText = null;
+      }
+      function validSelectedLine(lines) {
+        if (selectedLineIndex < 0 || selectedLineIndex >= lines.length) return false;
+        var line = lines[selectedLineIndex];
+        if (!line.trim()) return false;
+        if (selectedLineText !== null && line !== selectedLineText) return false;
+        return true;
+      }
+      /* Apply a quick key to the selected line, replacing any existing
+         size / temperature / quantity on that line. Returns false when
+         nothing is selected so the caller falls back to last-line mode. */
+      function applyQuickToSelectedLine(word) {
+        var lines = menuEl.value.split("\n");
+        if (!validSelectedLine(lines)) { clearLineSelection(); return false; }
+        var line = lines[selectedLineIndex].trim();
+        if (word === "M" || word === "L") {
+          line = line.replace(/(^|[\s・])(XL|[SML])(?=[\s・]|$)/g, "$1")
+                     .replace(/([ぁ-んァ-ヶ一-龠])(XL|[SML])$/, "$1");
+        } else if (word === "ホット" || word === "アイス") {
+          line = line.replace(/(^|[\s・])(ホット|アイス)(?=[\s・]|$)/g, "$1");
+        } else if (/^×\d+$/.test(word)) {
+          var mul = Number(word.slice(1));
+          line.replace(/×\s*(\d+)/g, function (_, n) { mul *= Number(n); return _; });
+          line = line.replace(/\s*×\s*\d+/g, "");
+          word = "×" + mul;
+        }
+        line = line.replace(/・\s+/g, " ").replace(/\s+・/g, " ")
+                   .replace(/^[・\s]+/, "").replace(/[・\s]+$/, "")
+                   .replace(/\s+/g, " ").trim();
+        var qtyMatch = line.match(/\s(×\d+)$/);
+        if (qtyMatch && !/^×\d+$/.test(word)) {
+          line = line.slice(0, qtyMatch.index) + " " + word + " " + qtyMatch[1];
+        } else {
+          line = line ? line + " " + word : word;
+        }
+        lines[selectedLineIndex] = line;
+        selectedLineText = line;
+        menuEl.value = lines.join("\n");
+        draft.menu = menuEl.value;
+        menuEl.classList.remove("error");
+        clearStep1Error();
+        return true;
+      }
+
       /* quick keys: append M / L / ホット / アイス to the current line */
       function insertQuick(word, fromSticky) {
         if (document.activeElement === menuEl) menuEl.blur();
+        if (applyQuickToSelectedLine(word)) return;
+        if (/^×\d+$/.test(word) && menuEl.value.trim()) {
+          var qlines = menuEl.value.split("\n");
+          var qi = qlines.length - 1;
+          while (qi > 0 && !qlines[qi].trim()) qi--;
+          if (qlines[qi].trim()) {
+            var qmul = Number(word.slice(1));
+            qlines[qi].replace(/×\s*(\d+)/g, function (_, n) { qmul *= Number(n); return _; });
+            qlines[qi] = qlines[qi].replace(/\s*×\s*\d+/g, "").replace(/\s+$/, "") + " ×" + qmul;
+            menuEl.value = qlines.join("\n");
+            draft.menu = menuEl.value;
+            menuEl.classList.remove("error");
+            clearStep1Error();
+            return;
+          }
+        }
         var value = menuEl.value;
         var start = value.length, end = value.length;
         if (document.activeElement === menuEl && typeof menuEl.selectionStart === "number") {
@@ -1836,10 +1909,14 @@
         s = s.replace(/(一つ|二つ|三つ|四つ|五つ|六つ|七つ|八つ|九つ|十)/g, function (w) {
           return " " + ("一二三四五六七八九十".indexOf(w.charAt(0)) + 1) + "つ ";
         });
+        var qtyFromX = false;
         for (var guard = 0; guard < 5; guard++) {
-          if ((m = s.match(/[×xX]\s*(\d+(?:\.\d+)?)/)) || (m = s.match(/(\d+)\s*(?:つ|個|杯|本|コ)(?=\s|$)/)) ||
+          var xm = s.match(/[×xX]\s*(\d+(?:\.\d+)?)/);
+          if ((m = xm) || (m = s.match(/(\d+)\s*(?:つ|個|杯|本|コ)(?=\s|$)/)) ||
               (m = s.match(/(^|\s)-?(\d+)(?=\s|$)/))) {
-            qty = Math.round(Number(m[m.length - 1]));
+            var qv = Math.round(Number(m[m.length - 1]));
+            qty = (xm && qtyFromX && qty !== null) ? qty * qv : qv;
+            qtyFromX = !!xm;
             s = (s.slice(0, m.index) + " " + s.slice(m.index + m[0].length)).trim();
           } else break;
         }
@@ -2380,18 +2457,82 @@
         if(delBtn) delBtn.addEventListener("click", function(){
           var lines=(menu.value||"").split("\n");
           for(var i=lines.length-1;i>=0;i--){
-            if(lines[i].trim()){ lines.splice(i,1); break; }
+            if(lines[i].trim()){
+              if(i===selectedLineIndex) clearLineSelection();
+              lines.splice(i,1); break;
+            }
           }
           var rest=lines.join("\n").replace(/\n+$/,"");
           menu.value=rest?rest+"\n":"";
           menu.dispatchEvent(new Event("input",{bubbles:true}));
         });
-        setInterval(function(){
-          var v=(menu.value||"").trim();
-          var show=v||"（未入力）";
-          if(txt.textContent!==show) txt.textContent=show;
+        /* tap a line to select it (movement check so scrolling the bar
+           or the page never toggles selection); tap again to clear */
+        var lineDown=null;
+        txt.addEventListener("pointerdown", function(e){
+          var el=e.target.closest && e.target.closest(".sticky-line");
+          lineDown=el?{el:el,x:e.clientX,y:e.clientY}:null;
+        });
+        txt.addEventListener("pointerup", function(e){
+          if(!lineDown) return;
+          var moved=Math.hypot(e.clientX-lineDown.x,e.clientY-lineDown.y);
+          var el=lineDown.el; lineDown=null;
+          if(moved>=10) return;
+          var idx=Number(el.getAttribute("data-line-index"));
+          if(idx===selectedLineIndex){ clearLineSelection(); }
+          else{
+            var lines=(menu.value||"").split("\n");
+            if(lines[idx] && lines[idx].trim()){
+              selectedLineIndex=idx;
+              selectedLineText=lines[idx];
+            }
+          }
+          renderSticky(true);
+        });
+        txt.addEventListener("pointercancel", function(){ lineDown=null; });
+        txt.addEventListener("keydown", function(e){
+          var el=e.target.closest && e.target.closest(".sticky-line");
+          if(!el || (e.key!=="Enter" && e.key!==" ")) return;
+          e.preventDefault();
+          var idx=Number(el.getAttribute("data-line-index"));
+          if(idx===selectedLineIndex){ clearLineSelection(); }
+          else{
+            var lines=(menu.value||"").split("\n");
+            if(lines[idx] && lines[idx].trim()){
+              selectedLineIndex=idx;
+              selectedLineText=lines[idx];
+            }
+          }
+          renderSticky(true);
+        });
+        var lastSig=null;
+        function renderSticky(force){
+          var raw=menu.value||"";
+          var lines=raw.split("\n");
+          if(selectedLineIndex>=0 && !validSelectedLine(lines)) clearLineSelection();
+          var sig=raw+"|"+selectedLineIndex;
+          if(!force && sig===lastSig) return;
+          lastSig=sig;
+          var v=raw.trim();
           bar.classList.toggle("empty",!v);
-        },250);
+          txt.textContent="";
+          if(!v){ txt.textContent="（未入力）"; return; }
+          lines.forEach(function(line,i){
+            if(!line.trim()) return;
+            var span=document.createElement("span");
+            span.className="sticky-line"+(i===selectedLineIndex?" selected":"");
+            span.setAttribute("data-line-index",String(i));
+            span.setAttribute("role","button");
+            span.setAttribute("tabindex","0");
+            span.setAttribute("aria-pressed", i===selectedLineIndex?"true":"false");
+            span.textContent=line.trim();
+            txt.appendChild(span);
+          });
+          var sel=force?txt.querySelector(".sticky-line.selected"):null;
+          if(sel && sel.scrollIntoView) sel.scrollIntoView({block:"nearest"});
+        }
+        renderSticky(true);
+        setInterval(function(){ renderSticky(false); },250);
       })();
 </script>
   </body>
