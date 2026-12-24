@@ -595,6 +595,17 @@
       #menu-del-last{flex:none;min-height:40px;padding:6px 10px;font-size:13px;font-weight:700;background:#fff;color:#c62828;border:1px solid #c62828;border-radius:6px;cursor:pointer}
       #menu-del-last:active{background:#c62828;color:#fff}
       #menu-sticky.empty #menu-del-last{display:none}
+
+      /* sticky quick keys + collapsible notes */
+      #menu-sticky{flex-wrap:wrap}
+      #menu-sticky .sticky-main{max-height:4.6em;overflow-y:auto}
+      .sticky-quick{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:100%}
+      .sticky-quick button{min-height:44px;padding:4px 2px;font-size:15px;font-weight:700;background:#fff;border:1px solid var(--shr-border);border-radius:6px;color:var(--shr-text);cursor:pointer;touch-action:manipulation}
+      .sync-note,.sound-note{display:none}
+      body.notes-open .sync-note,body.notes-open .sound-note{display:block}
+      .sound-note.needs-tap{display:block}
+      body.kitchen .sync-note,body.kitchen .sound-note{display:none!important}
+      body.kitchen #notes-toggle{display:none}
 </style>
   </head>
   <body>
@@ -609,6 +620,7 @@
         <span class="sync-room">部屋コード <strong id="room-code"></strong></span>
         <button type="button" id="copy-room">共有用にコピー</button>
         <button type="button" id="join-toggle" aria-expanded="false">コード入力</button>
+        <button type="button" id="notes-toggle" aria-expanded="false">説明 ▾</button>
         <div class="join-row hidden" id="join-row">
           <input id="join-input" type="text" placeholder="相手の部屋コードを入力" autocomplete="off" autocapitalize="none" spellcheck="false" aria-label="部屋コード" />
           <button type="button" id="join-btn">参加</button>
@@ -636,7 +648,7 @@
           <span><span class="dot">2</span> ポイント・支払い</span>
         </p>
 
-        <div id="menu-sticky" class="empty"><div class="sticky-main"><span class="lbl">入力中のメニュー</span><span id="menu-sticky-text">（未入力）</span></div><button type="button" id="menu-del-last">最後の1品を消す</button></div>
+        <div id="menu-sticky" class="empty"><div class="sticky-main"><span class="lbl">入力中のメニュー</span><span id="menu-sticky-text">（未入力）</span></div><button type="button" id="menu-del-last">最後の1品を消す</button><div class="sticky-quick" aria-label="サイズ・温度・個数キー"><button type="button" data-quick="M">M</button><button type="button" data-quick="L">L</button><button type="button" data-quick="ホット">ホット</button><button type="button" data-quick="アイス">アイス</button><button type="button" data-quick="×2">×2</button><button type="button" data-quick="×3">×3</button></div></div>
 <section class="card" aria-label="店内・持ち帰り">
           <div class="into" id="into">
             <button type="button" data-type="IN" aria-pressed="false">
@@ -868,7 +880,10 @@
         var toggle = $("sound-toggle");
         toggle.setAttribute("aria-pressed", String(soundOn));
         toggle.textContent = soundOn ? "通知音：ON" : "通知音：OFF";
-        $("sound-note").textContent = note;
+        var noteEl = $("sound-note");
+        noteEl.textContent = note;
+        /* notes are collapsed by default; only the "tap once" prompt shows */
+        noteEl.classList.toggle("needs-tap", soundOn && !audioReady());
       }
 
       /* Run fn once audio is actually running. Without a gesture we never
@@ -1553,11 +1568,12 @@
       $("menu-clear").addEventListener("click", function () {
         draft.menu = "";
         menuEl.value = "";
+        if (!editingId) clearSavedDraft();
         menuEl.focus();
       });
 
       /* quick keys: append M / L / ホット / アイス to the current line */
-      function insertQuick(word) {
+      function insertQuick(word, fromSticky) {
         var value = menuEl.value;
         var start = value.length, end = value.length;
         if (document.activeElement === menuEl && typeof menuEl.selectionStart === "number") {
@@ -1582,8 +1598,10 @@
         menuEl.classList.remove("error");
         clearStep1Error();
         var caret = before.length + insert.length;
-        menuEl.focus();
-        try { menuEl.setSelectionRange(caret, caret); } catch (e) { /* noop */ }
+        if (!fromSticky) {
+          menuEl.focus();
+          try { menuEl.setSelectionRange(caret, caret); } catch (e) { /* noop */ }
+        }
       }
       /* option keys attach to the most recently entered item line */
       function insertOption(word) {
@@ -1629,11 +1647,11 @@
           if (!down) return;
           var moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
           down = null;
-          if (moved < 10) insertQuick(b.dataset.quick);
+          if (moved < 10) insertQuick(b.dataset.quick, !!b.closest("#menu-sticky"));
         });
         b.addEventListener("pointercancel", function () { down = null; });
         b.addEventListener("click", function (e) {
-          if (e.detail === 0) insertQuick(b.dataset.quick);
+          if (e.detail === 0) insertQuick(b.dataset.quick, !!b.closest("#menu-sticky"));
         });
       });
 
@@ -2044,6 +2062,7 @@
           var num = target ? target.number : "";
           editingId = null;
           draft = freshDraft();
+          clearSavedDraft();
           renderDraft();
           renderList();
           publish();
@@ -2054,6 +2073,7 @@
           nextNumber = wrapNumber(nextNumber + 1);
           orders.push(order);
           draft = freshDraft();
+          clearSavedDraft();
           renderDraft();
           renderList();
           publish();
@@ -2272,6 +2292,50 @@
           renderList();
           publish();
         });
+      });
+
+      /* ---------------- draft persistence ----------------
+         Menu text + IN/TO survive a reload / tab kill. Editing an existing
+         order is not saved (reload restores the pre-edit draft instead).
+         Empty draft clears the slot; stale drafts (>12h) are dropped. */
+      var DRAFT_STORAGE_KEY = "senki-draft";
+      function clearSavedDraft() {
+        try { window.localStorage.removeItem(DRAFT_STORAGE_KEY); } catch (e) { /* storage unavailable */ }
+      }
+      var lastSavedDraft = null;
+      (function restoreDraft() {
+        try {
+          var raw = window.localStorage.getItem(DRAFT_STORAGE_KEY);
+          if (!raw) return;
+          var saved = JSON.parse(raw);
+          if (!saved || typeof saved.menu !== "string") return;
+          if (saved.t && Date.now() - saved.t > 12 * 60 * 60 * 1000) { clearSavedDraft(); return; }
+          if (saved.type === "IN" || saved.type === "TO") draft.type = saved.type;
+          draft.menu = saved.menu;
+          lastSavedDraft = JSON.stringify({ type: draft.type, menu: draft.menu });
+        } catch (e) { /* storage unavailable / corrupt: start fresh */ }
+      })();
+      setInterval(function () {
+        if (editingId) return; /* never persist an edit-in-progress */
+        var snapshot = JSON.stringify({ type: draft.type, menu: draft.menu });
+        if (snapshot === lastSavedDraft) return;
+        lastSavedDraft = snapshot;
+        try {
+          if (!draft.type && !draft.menu.trim()) {
+            window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+          } else {
+            window.localStorage.setItem(DRAFT_STORAGE_KEY,
+              JSON.stringify({ type: draft.type, menu: draft.menu, t: Date.now() }));
+          }
+        } catch (e) { /* storage unavailable */ }
+      }, 500);
+
+      /* sync/sound explanations are collapsed by default to keep the
+         first view for input; the 説明 toggle reveals them */
+      $("notes-toggle").addEventListener("click", function () {
+        var open = document.body.classList.toggle("notes-open");
+        this.setAttribute("aria-expanded", String(open));
+        this.textContent = open ? "説明 ▴" : "説明 ▾";
       });
 
       renderDraft();
