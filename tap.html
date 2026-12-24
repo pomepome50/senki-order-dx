@@ -973,6 +973,40 @@
         withAudio(true, function () { tone(880, 0, 0.18, 0.18); });
       }
 
+      /* handy-beep: short square-wave key beep like a handy terminal.
+         Synthesized (no audio file), reuses the shared AudioContext,
+         low volume, tiny fade in/out to avoid click noise. Throttled so
+         rapid taps do not stack up. Silent no-op before audio is
+         unlocked or when sound is OFF; never throws. */
+      var lastKeyBeepAt = 0;
+      function keyBeepPulse(freq, delay, dur) {
+        var t0 = audioCtx.currentTime + delay;
+        var osc = audioCtx.createOscillator();
+        var gain = audioCtx.createGain();
+        osc.type = "square";
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(0.07, t0 + 0.005);
+        gain.gain.setValueAtTime(0.07, t0 + Math.max(0.005, dur - 0.01));
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(gain);
+        gain.connect(masterGain);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.03);
+      }
+      function playKeyBeep(doubleBeep) {
+        if (!soundOn) return;
+        var now = (window.performance && performance.now) ? performance.now() : Date.now();
+        if (!doubleBeep && now - lastKeyBeepAt < 70) return;
+        lastKeyBeepAt = now;
+        try {
+          withAudio(true, function () {
+            keyBeepPulse(2100, 0, 0.06);
+            if (doubleBeep) keyBeepPulse(2800, 0.11, 0.07);
+          });
+        } catch (e) { /* audio unavailable: input still works */ }
+      }
+
       function notifyNewOrders(arrived) {
         if (soundOn) playBuzzer(false);
         if (navigator.vibrate) {
@@ -1561,13 +1595,14 @@
           b.textContent = opt;
           b.setAttribute("aria-label", groupLabel + "：" + opt);
           b.setAttribute("aria-pressed", "false");
-          b.addEventListener("click", function () { onPick(opt); renderDraft(); });
+          b.addEventListener("click", function () { playKeyBeep(); onPick(opt); renderDraft(); });
           container.appendChild(b);
         });
       }
 
       $("into").querySelectorAll("button").forEach(function (b) {
         b.addEventListener("click", function () {
+          playKeyBeep();
           draft.type = b.dataset.type;
           $("into").classList.remove("error");
           clearStep1Error();
@@ -1642,6 +1677,7 @@
 
       /* quick keys: append M / L / ホット / アイス to the current line */
       function insertQuick(word, fromSticky) {
+        playKeyBeep();
         if (document.activeElement === menuEl) menuEl.blur();
         if (applyQuickToSelectedLine(word)) return;
         if (/^×\d+$/.test(word) && menuEl.value.trim()) {
@@ -1686,6 +1722,7 @@
       }
       /* option keys attach to the most recently entered item line */
       function insertOption(word) {
+        playKeyBeep();
         if (document.activeElement === menuEl) menuEl.blur();
         var lines = menuEl.value.split("\n");
         var i = lines.length - 1;
@@ -1774,6 +1811,7 @@
 
       /* ---------------- presets (mis-tap guard) ---------------- */
       function insertPreset(name, wasFocused) {
+        playKeyBeep();
         var value = menuEl.value;
         var start, end;
         if (wasFocused && typeof menuEl.selectionStart === "number") {
@@ -2084,6 +2122,7 @@
           return;
         }
         clearStep1Error();
+        playKeyBeep();
         renderSummary();
         showView("step2");
       });
@@ -2159,6 +2198,7 @@
           renderDraft();
           renderList();
           publish();
+          playKeyBeep(true);
           showView("list");
           toast("#" + num + " を保存しました");
         } else {
@@ -2170,7 +2210,7 @@
           renderDraft();
           renderList();
           publish();
-          playConfirm();
+          playKeyBeep(true);
           showView("step1");
           toast("#" + order.number + " をリストに追加しました", "リストを見る", function () {
             showView("list");
@@ -2478,6 +2518,7 @@
           var moved=Math.hypot(e.clientX-lineDown.x,e.clientY-lineDown.y);
           var el=lineDown.el; lineDown=null;
           if(moved>=10) return;
+          playKeyBeep();
           var idx=Number(el.getAttribute("data-line-index"));
           if(idx===selectedLineIndex){ clearLineSelection(); }
           else{
@@ -2494,6 +2535,7 @@
           var el=e.target.closest && e.target.closest(".sticky-line");
           if(!el || (e.key!=="Enter" && e.key!==" ")) return;
           e.preventDefault();
+          playKeyBeep();
           var idx=Number(el.getAttribute("data-line-index"));
           if(idx===selectedLineIndex){ clearLineSelection(); }
           else{
