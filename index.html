@@ -210,7 +210,7 @@
 
       /* ---------- menu textarea ---------- */
       textarea#menu {
-        width: 100%; min-height: 148px; resize: vertical;
+        width: 100%; min-height: 100px; resize: vertical;
         padding: 14px; font: inherit; font-size: 18px; line-height: 1.65;
         color: var(--ink); background: var(--bg);
         border: 2px solid var(--line); border-radius: var(--radius);
@@ -521,7 +521,7 @@
         #view-step1 > section:nth-of-type(3) { grid-column: 2; grid-row: 2 / span 2; }
         #step1-error { grid-column: 1 / -1; margin: 0; }
         .into .big { font-size: 36px; }
-        textarea#menu { min-height: 200px; font-size: 20px; }
+        textarea#menu { min-height: 134px; font-size: 20px; }
         .preset { min-height: 62px; font-size: 18px; }
 
         /* point / payment: summary on the left, choices on the right */
@@ -665,7 +665,7 @@
 
         <section class="card" aria-label="メニュー入力">
           <h2>メニュー<span class="hint">フリック入力・1行に1品</span></h2>
-          <textarea id="menu" rows="6" placeholder="例：&#10;抹茶ラテ M ホット&#10;アイスコーヒー S"></textarea>
+          <textarea id="menu" rows="4" placeholder="例：&#10;抹茶ラテ M ホット&#10;アイスコーヒー S"></textarea>
           <div class="menu-tools">
             <div class="quick-wrap">
               <div class="quick-keys" aria-label="サイズ・温度キー">
