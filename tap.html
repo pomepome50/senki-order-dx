@@ -601,6 +601,14 @@
       #menu-sticky .sticky-main{max-height:min(10.6em,30vh);overflow-y:auto}
       .sticky-quick{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:100%}
       .sticky-quick button{min-height:44px;padding:4px 2px;font-size:15px;font-weight:700;background:#fff;border:1px solid var(--shr-border);border-radius:6px;color:var(--shr-text);cursor:pointer;touch-action:manipulation}
+      /* sticky options: toggle + compact 4x2 panel inside the bar */
+      #sticky-opt-toggle{width:100%;min-height:40px;padding:4px 2px;font-size:14px;font-weight:800;color:#b71c1c;background:#fff;border:2px dashed #d32f2f;border-radius:6px;cursor:pointer;touch-action:manipulation}
+      .sticky-opt-panel{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%}
+      .sticky-opt-panel button{min-height:44px;padding:4px 2px;font-size:13px;font-weight:800;line-height:1.25;color:#b71c1c;background:#fdecea;border:2px solid #d32f2f;border-radius:6px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+      .sticky-opt-panel button:active{background:#d32f2f;color:#fff}
+      .sticky-opt-custom{grid-column:1/-1;display:flex;gap:6px}
+      .sticky-opt-custom input{flex:1.4;min-width:0;min-height:44px;padding:4px 8px;font-size:16px;color:var(--shr-text);background:#fff;border:2px solid #d32f2f;border-radius:6px}
+      .sticky-opt-custom button{flex:1;min-height:44px;padding:4px 2px;font-size:13px;font-weight:800;color:#fff;background:#d32f2f;border:2px solid #d32f2f;border-radius:6px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
       /* selectable lines in sticky bar */
       .sticky-line{display:block;padding:3px 6px;border-radius:4px;cursor:pointer;touch-action:manipulation}
       .sticky-line.selected{background:#e6f4fb;outline:2px solid var(--shr-main);font-weight:700}
@@ -651,7 +659,7 @@
           <span><span class="dot">2</span> ポイント・支払い</span>
         </p>
 
-        <div id="menu-sticky" class="empty"><div class="sticky-main"><span class="lbl">入力中のメニュー（行タップで選択）</span><span id="menu-sticky-text">（未入力）</span></div><button type="button" id="menu-del-last">最後の1品を消す</button><div class="sticky-quick" aria-label="サイズ・温度・個数キー"><button type="button" data-quick="M">M</button><button type="button" data-quick="L">L</button><button type="button" data-quick="ホット">ホット</button><button type="button" data-quick="アイス">アイス</button><button type="button" data-quick="×2">×2</button><button type="button" data-quick="×3">×3</button></div></div>
+        <div id="menu-sticky" class="empty"><div class="sticky-main"><span class="lbl">入力中のメニュー（行タップで選択）</span><span id="menu-sticky-text">（未入力）</span></div><button type="button" id="menu-del-last">最後の1品を消す</button><div class="sticky-quick" aria-label="サイズ・温度・個数キー"><button type="button" data-quick="M">M</button><button type="button" data-quick="L">L</button><button type="button" data-quick="ホット">ホット</button><button type="button" data-quick="アイス">アイス</button><button type="button" data-quick="×2">×2</button><button type="button" data-quick="×3">×3</button></div><button type="button" id="sticky-opt-toggle" aria-expanded="false" aria-controls="sticky-opt-panel">オプション ▾</button><div class="sticky-opt-panel hidden" id="sticky-opt-panel" aria-label="オプションキー"><button type="button" data-opt="氷抜き">氷抜き</button><button type="button" data-opt="氷なし">氷なし</button><button type="button" data-opt="氷多め">氷多め</button><button type="button" data-opt="マスタード抜き">マスタード抜き</button><button type="button" data-opt="マヨ抜き">マヨ抜き</button><button type="button" data-opt="マヨ多め">マヨ多め</button><button type="button" data-opt="ケチャップ追加">ケチャップ追加</button><button type="button" data-opt="ハーフカット">ハーフカット</button><div class="sticky-opt-custom"><input type="text" id="sticky-opt-input" placeholder="食材名（例：ピクルス）" autocomplete="off" aria-label="食材名"><button type="button" data-opt-suffix="抜き">抜き</button><button type="button" data-opt-suffix="なし">なし</button><button type="button" data-opt-suffix="多め">多め</button><button type="button" data-opt-suffix="少なめ">少なめ</button><button type="button" data-opt-suffix="追加">追加</button></div></div></div>
 <section class="card" aria-label="店内・持ち帰り">
           <div class="into" id="into">
             <button type="button" data-type="IN" aria-pressed="false">
@@ -1720,15 +1728,26 @@
         var caret = before.length + insert.length;
         if (document.activeElement === menuEl) { try { menuEl.setSelectionRange(caret, caret); } catch (e) { /* noop */ } }
       }
-      /* option keys attach to the most recently entered item line */
-      function insertOption(word) {
+      /* option keys attach to the selected line when one is selected,
+         otherwise to the most recently entered item line; quantity stays last */
+      function insertOption(word, fromSticky) {
         playKeyBeep();
         if (document.activeElement === menuEl) menuEl.blur();
         var lines = menuEl.value.split("\n");
-        var i = lines.length - 1;
-        while (i > 0 && !lines[i].trim()) i--;
+        var i;
+        if (validSelectedLine(lines)) {
+          i = selectedLineIndex;
+        } else {
+          clearLineSelection();
+          i = lines.length - 1;
+          while (i > 0 && !lines[i].trim()) i--;
+        }
         if (lines[i].trim()) {
-          lines[i] = lines[i].replace(/\s+$/, "") + " " + word;
+          var line = lines[i].replace(/\s+$/, "");
+          var qty = line.match(/\s(×\d+)$/);
+          lines[i] = qty ? line.slice(0, qty.index) + " " + word + " " + qty[1]
+                         : line + " " + word;
+          if (i === selectedLineIndex) selectedLineText = lines[i];
           menuEl.value = lines.join("\n");
         } else {
           menuEl.value = word;
@@ -1748,11 +1767,11 @@
           if (!down) return;
           var moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
           down = null;
-          if (moved < 10) insertOption(b.dataset.opt);
+          if (moved < 10) insertOption(b.dataset.opt, !!b.closest("#menu-sticky"));
         });
         b.addEventListener("pointercancel", function () { down = null; });
         b.addEventListener("click", function (e) {
-          if (e.detail === 0) insertOption(b.dataset.opt);
+          if (e.detail === 0) insertOption(b.dataset.opt, !!b.closest("#menu-sticky"));
         });
       });
       document.querySelectorAll("[data-quick]").forEach(function (b) {
@@ -1780,6 +1799,69 @@
         $("opt-toggle").setAttribute("aria-expanded", open ? "true" : "false");
         $("opt-toggle").textContent = open ? "オプション ▴" : "オプション ▾";
       });
+
+      /* sticky-bar option toggle: same movement guard as the keys, so a
+         scroll touch never opens/closes it */
+      (function () {
+        var btn = $("sticky-opt-toggle"), panel = $("sticky-opt-panel");
+        if (!btn || !panel) return;
+        var down = null;
+        function toggle() {
+          playKeyBeep();
+          var open = panel.classList.toggle("hidden") === false;
+          btn.setAttribute("aria-expanded", open ? "true" : "false");
+          btn.textContent = open ? "オプション ▴" : "オプション ▾";
+        }
+        btn.addEventListener("pointerdown", function (e) {
+          e.preventDefault();
+          down = { x: e.clientX, y: e.clientY };
+        });
+        btn.addEventListener("pointerup", function (e) {
+          if (!down) return;
+          var moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+          down = null;
+          if (moved < 10) toggle();
+        });
+        btn.addEventListener("pointercancel", function () { down = null; });
+        btn.addEventListener("click", function (e) {
+          if (e.detail === 0) toggle();
+        });
+      })();
+
+      /* custom ingredient option: type an ingredient, tap 抜き/なし/多め/
+         少なめ/追加; attaches like the preset option keys (selected line,
+         else last line) and organizer renders 食材+接尾 as a red chip */
+      (function () {
+        var input = $("sticky-opt-input");
+        if (!input) return;
+        document.querySelectorAll("[data-opt-suffix]").forEach(function (b) {
+          var down = null;
+          function apply() {
+            var ing = input.value.replace(/[\s　・/／]+/g, "")
+              .replace(/(抜き|なし|多め|少なめ|追加)$/, "");
+            if (!ing) return; /* empty: nothing happens */
+            insertOption(ing + b.dataset.optSuffix, true);
+            input.value = "";
+            input.blur();
+            b.classList.add("flash");
+            setTimeout(function () { b.classList.remove("flash"); }, 600);
+          }
+          b.addEventListener("pointerdown", function (e) {
+            e.preventDefault();
+            down = { x: e.clientX, y: e.clientY };
+          });
+          b.addEventListener("pointerup", function (e) {
+            if (!down) return;
+            var moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+            down = null;
+            if (moved < 10) apply();
+          });
+          b.addEventListener("pointercancel", function () { down = null; });
+          b.addEventListener("click", function (e) {
+            if (e.detail === 0) apply();
+          });
+        });
+      })();
 
       buildChoices("point-choices", POINT_OPTIONS, "ポイントカード", function (opt) {
         draft.point = opt;
@@ -2479,7 +2561,7 @@
       (function(){
         var down=null;
         document.addEventListener("pointerdown", function (e) {
-          var b = e.target.closest && e.target.closest(".preset,[data-quick],[data-opt],.choice");
+          var b = e.target.closest && e.target.closest(".preset,[data-quick],[data-opt],.choice,#sticky-opt-toggle");
           down = b ? {b:b,x:e.clientX,y:e.clientY} : null;
         });
         document.addEventListener("pointerup", function (e) {
