@@ -870,9 +870,9 @@
       }
 
       /* The kitchen buzzer (and vibration) is for the kitchen display
-         only; input devices stay quiet apart from key beeps. The body
-         class is the live display state, so toggling キッチン表示
-         takes effect immediately. */
+         only; input devices get a short double beep for new orders
+         instead. The body class is the live display state, so
+         toggling キッチン表示 takes effect immediately. */
       function isKitchenDisplay() {
         return document.body.classList.contains("kitchen");
       }
@@ -882,7 +882,7 @@
         var note = !soundOn
           ? "通知音はOFFです。新しい注文は画面表示だけで知らせます。"
           : !kitchen
-            ? "厨房ブザーはキッチン表示の端末だけで鳴ります。この端末ではキー操作の音だけ鳴ります。"
+            ? "厨房ブザーはキッチン表示の端末だけで鳴ります。この端末では新しい注文が入ると短くピピッと鳴ります。"
             : audioReady()
               ? "他の端末から新しい注文が入ると厨房ブザーが鳴ります。キッチン用タブレットは注文リストを開いたまま、音量を上げて置いてください。"
               : "他の端末から新しい注文が入ると厨房ブザーが鳴ります。音を有効にするため、最初に画面を1回タップしてください。";
@@ -1004,14 +1004,34 @@
         } catch (e) { /* audio unavailable: input still works */ }
       }
 
+      /* New-order double beep for input devices (the kitchen display
+         gets the buzzer instead). Descending pitches so it can be
+         told apart from the ascending registration-complete ピピッ.
+         Only sounds when audio is already running: a remote arrival
+         is not a user gesture, so nothing is queued for later and
+         nothing throws before audio is unlocked. */
+      function playArrivalBeep() {
+        if (!soundOn) return;
+        try {
+          withAudio(false, function () {
+            keyBeepPulse(2800, 0, 0.06);
+            keyBeepPulse(2100, 0.11, 0.07);
+          });
+        } catch (e) { /* audio unavailable: toast/flash still show */ }
+      }
+
       function notifyNewOrders(arrived) {
-        /* Buzzer + vibration only on the kitchen display; input
-           devices get the toast/flash only (key beeps still sound). */
+        /* Kitchen display: buzzer + vibration. Input devices: short
+           double beep. Only orders arriving from other devices reach
+           here (own entries are already in the list / echoes are
+           ignored), so registering here never double-sounds. */
         if (isKitchenDisplay()) {
           if (soundOn) playBuzzer(false);
           if (navigator.vibrate) {
             try { navigator.vibrate([250, 120, 250, 120, 250]); } catch (e) { /* noop */ }
           }
+        } else {
+          playArrivalBeep();
         }
         var nums = arrived.map(function (o) { return "#" + o.number; }).join("、");
         var msg = arrived.length === 1
