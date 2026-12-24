@@ -595,12 +595,16 @@
       #menu-del-last{flex:none;min-height:40px;padding:6px 10px;font-size:13px;font-weight:700;background:#fff;color:#c62828;border:1px solid #c62828;border-radius:6px;cursor:pointer}
       #menu-del-last:active{background:#c62828;color:#fff}
       #menu-sticky.empty #menu-del-last{display:none}
+      /* delete-selected: only while a line is selected in the sticky bar */
+      #menu-del-selected{flex:none;min-height:40px;padding:6px 10px;font-size:13px;font-weight:800;background:#c62828;color:#fff;border:1px solid #c62828;border-radius:6px;cursor:pointer;touch-action:manipulation}
+      #menu-del-selected:active{background:#fff;color:#c62828}
 
       /* sticky quick keys + collapsible notes */
       #menu-sticky{flex-wrap:wrap}
       #menu-sticky .sticky-main{max-height:min(10.6em,30vh);overflow-y:auto}
       .sticky-quick{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:100%}
       .sticky-quick button{min-height:44px;padding:4px 2px;font-size:15px;font-weight:700;background:#fff;border:1px solid var(--shr-border);border-radius:6px;color:var(--shr-text);cursor:pointer;touch-action:manipulation}
+      /* manual panel removed: menu text kept in hidden textarea only */
       /* sticky options: toggle + compact 4x2 panel inside the bar */
       #sticky-opt-toggle{width:100%;min-height:40px;padding:4px 2px;font-size:14px;font-weight:800;color:#b71c1c;background:#fff;border:2px dashed #d32f2f;border-radius:6px;cursor:pointer;touch-action:manipulation}
       .sticky-opt-panel{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;width:100%}
@@ -659,7 +663,7 @@
           <span><span class="dot">2</span> ポイント・支払い</span>
         </p>
 
-        <div id="menu-sticky" class="empty"><div class="sticky-main"><span class="lbl">入力中のメニュー（行タップで選択）</span><span id="menu-sticky-text">（未入力）</span></div><button type="button" id="menu-del-last">最後の1品を消す</button><div class="sticky-quick" aria-label="サイズ・温度・個数キー"><button type="button" data-quick="M">M</button><button type="button" data-quick="L">L</button><button type="button" data-quick="ホット">ホット</button><button type="button" data-quick="アイス">アイス</button><button type="button" data-quick="×2">×2</button><button type="button" data-quick="×3">×3</button></div><button type="button" id="sticky-opt-toggle" aria-expanded="false" aria-controls="sticky-opt-panel">オプション ▾</button><div class="sticky-opt-panel hidden" id="sticky-opt-panel" aria-label="オプションキー"><button type="button" data-opt="氷抜き">氷抜き</button><button type="button" data-opt="氷なし">氷なし</button><button type="button" data-opt="氷多め">氷多め</button><button type="button" data-opt="マスタード抜き">マスタード抜き</button><button type="button" data-opt="マヨ抜き">マヨ抜き</button><button type="button" data-opt="マヨ多め">マヨ多め</button><button type="button" data-opt="ケチャップ追加">ケチャップ追加</button><button type="button" data-opt="ハーフカット">ハーフカット</button><div class="sticky-opt-custom"><input type="text" id="sticky-opt-input" placeholder="食材名（例：ピクルス）" autocomplete="off" aria-label="食材名"><button type="button" data-opt-suffix="抜き">抜き</button><button type="button" data-opt-suffix="なし">なし</button><button type="button" data-opt-suffix="多め">多め</button><button type="button" data-opt-suffix="少なめ">少なめ</button><button type="button" data-opt-suffix="追加">追加</button></div></div></div>
+        <div id="menu-sticky" class="empty"><div class="sticky-main"><span class="lbl">入力中のメニュー（行タップで選択）</span><span id="menu-sticky-text">（未入力）</span></div><button type="button" id="menu-del-selected" class="hidden">選択した行を消す</button><button type="button" id="menu-del-last">最後の1品を消す</button><div class="sticky-quick" aria-label="サイズ・温度・個数キー"><button type="button" data-quick="M">M</button><button type="button" data-quick="L">L</button><button type="button" data-quick="ホット">ホット</button><button type="button" data-quick="アイス">アイス</button><button type="button" data-quick="×2">×2</button><button type="button" data-quick="×3">×3</button></div><button type="button" id="sticky-opt-toggle" aria-expanded="false" aria-controls="sticky-opt-panel">オプション ▾</button><div class="sticky-opt-panel hidden" id="sticky-opt-panel" aria-label="オプションキー"><button type="button" data-opt="氷抜き">氷抜き</button><button type="button" data-opt="氷なし">氷なし</button><button type="button" data-opt="氷多め">氷多め</button><button type="button" data-opt="マスタード抜き">マスタード抜き</button><button type="button" data-opt="マヨ抜き">マヨ抜き</button><button type="button" data-opt="マヨ多め">マヨ多め</button><button type="button" data-opt="ケチャップ追加">ケチャップ追加</button><button type="button" data-opt="ハーフカット">ハーフカット</button><div class="sticky-opt-custom"><input type="text" id="sticky-opt-input" placeholder="食材名（例：ピクルス）" autocomplete="off" aria-label="食材名"><button type="button" data-opt-suffix="抜き">抜き</button><button type="button" data-opt-suffix="なし">なし</button><button type="button" data-opt-suffix="多め">多め</button><button type="button" data-opt-suffix="少なめ">少なめ</button><button type="button" data-opt-suffix="追加">追加</button></div></div></div>
 <section class="card" aria-label="店内・持ち帰り">
           <div class="into" id="into">
             <button type="button" data-type="IN" aria-pressed="false">
@@ -671,36 +675,8 @@
           </div>
         </section>
 
-        <section class="card" aria-label="メニュー入力">
-          <h2>メニュー<span class="hint">フリック入力・1行に1品</span></h2>
-          <textarea id="menu" rows="6" placeholder="例：&#10;抹茶ラテ M ホット&#10;アイスコーヒー S"></textarea>
-          <div class="menu-tools">
-            <div class="quick-wrap">
-              <div class="quick-keys" aria-label="サイズ・温度キー">
-                <button type="button" data-quick="M">M</button>
-                <button type="button" data-quick="L">L</button>
-                <button type="button" data-quick="ホット">ホット</button>
-                <button type="button" data-quick="アイス">アイス</button>
-              </div>
-              <div class="quick-keys" aria-label="個数キー">
-                <button type="button" data-quick="×2">×2</button>
-                <button type="button" data-quick="×3">×3</button>
-              </div>
-            </div>
-            <button type="button" id="menu-clear">メニューを消す</button>
-          </div>
-          <button type="button" class="opt-toggle" id="opt-toggle" aria-expanded="false">オプション ▾</button>
-          <div class="opt-panel hidden" id="opt-panel" aria-label="オプションキー">
-            <button type="button" data-opt="氷抜き">氷抜き</button>
-            <button type="button" data-opt="氷なし">氷なし</button>
-            <button type="button" data-opt="氷多め">氷多め</button>
-            <button type="button" data-opt="マスタード抜き">マスタード抜き</button>
-            <button type="button" data-opt="マヨ抜き">マヨ抜き</button>
-            <button type="button" data-opt="マヨ多め">マヨ多め</button>
-            <button type="button" data-opt="ケチャップ追加">ケチャップ追加</button>
-            <button type="button" data-opt="ハーフカット">ハーフカット</button>
-          </div>
-        </section>
+        <!-- manual input panel removed; textarea kept hidden as internal state -->
+        <textarea id="menu" class="hidden" aria-hidden="true" tabindex="-1"></textarea>
 
         <section class="card" aria-label="ドリンクプリセット">
           <h2>ドリンク<span class="hint">タップで1行追加。そのあとホット/アイス・M/L・個数キー</span></h2>
@@ -1623,11 +1599,6 @@
         menuEl.classList.remove("error");
         clearStep1Error();
       });
-      $("menu-clear").addEventListener("click", function () {
-        draft.menu = "";
-        menuEl.value = "";
-        if (!editingId) clearSavedDraft();
-      });
 
       /* ---- line selection in sticky bar ----
          Tap a line in the sticky bar to select it; quick keys then apply to
@@ -1790,14 +1761,6 @@
         b.addEventListener("click", function (e) {
           if (e.detail === 0) insertQuick(b.dataset.quick, !!b.closest("#menu-sticky"));
         });
-      });
-
-      $("opt-toggle").addEventListener("pointerdown", function (e) { e.preventDefault(); });
-      $("opt-toggle").addEventListener("click", function () {
-        var panel = $("opt-panel");
-        var open = panel.classList.toggle("hidden") === false;
-        $("opt-toggle").setAttribute("aria-expanded", open ? "true" : "false");
-        $("opt-toggle").textContent = open ? "オプション ▴" : "オプション ▾";
       });
 
       /* sticky-bar option toggle: same movement guard as the keys, so a
@@ -2191,8 +2154,15 @@
             /サンド|ドッグ|トースト|ケーキ|タルト|クレープ|カルツォーネ|モンブラン|プリン/.test(compact) ||
             /^(コーン|カップ)/.test(compact);
           if (!isDrink || isFood) return;
-          var fixedTemp = /ブレンド|アメリカン|エスプレッソ|ジュース|タピオカ|シェイク|フロート/.test(compact);
-          var fixedSize = /アメリカン|エスプレッソ|タピオカ|プレミアムアイスカフェラテ|シェイク|フロート/.test(compact);
+          /* ティーはホット・Mのみ（温度もサイズも固定）、アイスティーは
+             温度固定でサイズはM/Lあり。ロイヤルミルクティー等まで
+             対象外にしないよう、名前末尾のティーだけを見る */
+          var plainTea = /(^|[SML])(ホット)?ティー$/.test(compact);
+          var icedTea = /(^|[SML])アイスティー$/.test(compact);
+          var fixedTemp = plainTea || icedTea ||
+            /ブレンド|アメリカン|エスプレッソ|ジュース|タピオカ|シェイク|フロート/.test(compact);
+          var fixedSize = plainTea ||
+            /アメリカン|エスプレッソ|タピオカ|プレミアムアイスカフェラテ|シェイク|フロート/.test(compact);
           var hasTemp = /ホット|アイス/.test(compact);
           var hasSize = /(^|[\s・])[SML]([\s・]|$)/.test(name) || /^[SML]・/.test(name) || / [SML]$/.test(name);
           var lack = [];
@@ -2588,6 +2558,38 @@
           menu.value=rest?rest+"\n":"";
           menu.dispatchEvent(new Event("input",{bubbles:true}));
         });
+        /* delete-selected: shown only while a line is selected (separate
+           from 最後の1品を消す so the target is never ambiguous);
+           movement guard + beep like the other keys */
+        var delSelBtn=document.getElementById("menu-del-selected");
+        if(delSelBtn){
+          var delDown=null;
+          function deleteSelectedLine(){
+            var lines=(menu.value||"").split("\n");
+            if(!validSelectedLine(lines)){ clearLineSelection(); renderSticky(true); return; }
+            playKeyBeep();
+            lines.splice(selectedLineIndex,1);
+            clearLineSelection();
+            var rest=lines.join("\n").replace(/\n+$/,"");
+            menu.value=rest?rest+"\n":"";
+            menu.dispatchEvent(new Event("input",{bubbles:true}));
+            renderSticky(true);
+          }
+          delSelBtn.addEventListener("pointerdown", function(e){
+            e.preventDefault();
+            delDown={x:e.clientX,y:e.clientY};
+          });
+          delSelBtn.addEventListener("pointerup", function(e){
+            if(!delDown) return;
+            var moved=Math.hypot(e.clientX-delDown.x,e.clientY-delDown.y);
+            delDown=null;
+            if(moved<10) deleteSelectedLine();
+          });
+          delSelBtn.addEventListener("pointercancel", function(){ delDown=null; });
+          delSelBtn.addEventListener("click", function(e){
+            if(e.detail===0) deleteSelectedLine();
+          });
+        }
         /* tap a line to select it (movement check so scrolling the bar
            or the page never toggles selection); tap again to clear */
         var lineDown=null;
@@ -2635,6 +2637,7 @@
           var raw=menu.value||"";
           var lines=raw.split("\n");
           if(selectedLineIndex>=0 && !validSelectedLine(lines)) clearLineSelection();
+          if(delSelBtn) delSelBtn.classList.toggle("hidden", selectedLineIndex<0);
           var sig=raw+"|"+selectedLineIndex;
           if(!force && sig===lastSig) return;
           lastSig=sig;
