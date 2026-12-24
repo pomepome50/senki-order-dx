@@ -1720,7 +1720,7 @@
           qty = Number(m[2]); s = s.slice(0, m.index + 1).trim();
         }
         var temp = null, nameHasTemp = false;
-        if ((m = s.match(/^アイス(コーヒー|ティー)/))) {
+        if ((m = s.match(/^(プレミアムアイスカフェラテ|アイス(コーヒー|ティー|ルイボスティー|カフェラテ))/))) {
           temp = "アイス"; nameHasTemp = true;
           s = m[0] + " " + s.slice(m[0].length).replace(/ホット|アイス/g, " ");
           s = s.replace(/\s+/g, " ").trim();
