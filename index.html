@@ -1848,6 +1848,30 @@
           err.scrollIntoView({ block: "center" });
           return;
         }
+
+        /* warn on drinks missing temp/size (fixed ones exempt) */
+        var missing = [];
+        draft.menu.split("\n").forEach(function (line) {
+          var name = line.replace(/【[^】]+】/g, "").replace(/ ×\d+$/, "").trim();
+          if (!name) return;
+          var compact = name.replace(/[\s・]/g, "");
+          var isDrink = DRINK_WORDS.some(function (w) { return compact.indexOf(w) >= 0; });
+          var isFood = PRESETS_1.concat(PRESETS_2, PRESETS_3).indexOf(compact) >= 0 ||
+            /サンド|ドッグ|トースト|ケーキ|タルト|クレープ|カルツォーネ|モンブラン|プリン/.test(compact) ||
+            /^(コーン|カップ)/.test(compact);
+          if (!isDrink || isFood) return;
+          var fixedTemp = /ブレンド|アメリカン|エスプレッソ|ジュース|タピオカ|シェイク|フロート/.test(compact);
+          var fixedSize = /アメリカン|エスプレッソ|タピオカ|プレミアムアイスカフェラテ|シェイク|フロート/.test(compact);
+          var hasTemp = /ホット|アイス/.test(compact);
+          var hasSize = /(^|[\s・])[SML]([\s・]|$)/.test(name) || /^[SML]・/.test(name) || / [SML]$/.test(name);
+          var lack = [];
+          if (!fixedTemp && !hasTemp) lack.push("温度");
+          if (!fixedSize && !hasSize) lack.push("サイズ");
+          if (lack.length) missing.push(name + "（" + lack.join("・") + "未指定）");
+        });
+        if (missing.length && !window.confirm("温度・サイズが未指定のドリンクがあります。\n\n" + missing.join("\n") + "\n\nお客様に確認しましたか？\nOKで次へ進みます。")) {
+          return;
+        }
         clearStep1Error();
         renderSummary();
         showView("step2");
