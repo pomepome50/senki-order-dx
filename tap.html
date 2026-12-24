@@ -1037,8 +1037,13 @@
       /* Firebase Realtime Database (free Spark plan, user's own project).
          Whole state stored at rooms/<room>; REST PUT/GET + SSE stream. */
       var SYNC_DB = "https://senki-order-dx-default-rtdb.asia-southeast1.firebasedatabase.app";
-      var deletedIds = []; /* tombstones: ids deleted here or learned from peers */
+      /* tombstones: ids deleted here or learned from peers. Persisted
+         per room so a reload (or an old-version peer overwriting the
+         server state without del) cannot resurrect deleted orders. */
+      var deletedIds = loadTombstones();
       var publishRetryTimer = null;
+      var publishInFlight = false;
+      var publishAgain = false;
       var initialLoaded = false;
       var localDirtyBeforeLoad = false;
       var publishQueued = false;
@@ -1251,15 +1256,45 @@
       }
       /* merge-core:end */
 
+      function loadTombstones() {
+        try {
+          var raw = window.localStorage.getItem("senki-del-" + room);
+          var list = raw ? JSON.parse(raw) : [];
+          return Array.isArray(list)
+            ? list.filter(function (x) { return typeof x === "string"; }).slice(-100)
+            : [];
+        } catch (e) { return []; }
+      }
+      function saveTombstones() {
+        try {
+          window.localStorage.setItem("senki-del-" + room, JSON.stringify(deletedIds.slice(-100)));
+        } catch (e) { /* storage unavailable */ }
+      }
       function addTombstone(id) {
         id = String(id);
         deletedIds = deletedIds.filter(function (x) { return x !== id; });
         deletedIds.push(id);
         deletedIds = deletedIds.slice(-100);
+        saveTombstones();
       }
       function removeTombstone(id) {
         id = String(id);
         deletedIds = deletedIds.filter(function (x) { return x !== id; });
+        saveTombstones();
+      }
+      /* Own-device echo is normally ignored, but if the server state
+         still holds an order we deleted (an earlier PUT landed after
+         the delete PUT, or an old-version peer overwrote del), heal
+         it by republishing the current local state. Fields are not
+         merged from the echo, so a stale echo cannot revert edits. */
+      function healOwnEcho(state) {
+        var resurrected = (state.orders || []).some(function (o) {
+          return deletedIds.indexOf(String(o.id)) >= 0;
+        });
+        var missingTomb = deletedIds.some(function (id) {
+          return (state.del || []).indexOf(id) < 0;
+        });
+        if (resurrected || missingTomb) publish();
       }
 
       /* silent=true for the initial load (and room join), so orders that
@@ -1274,6 +1309,7 @@
         orders = merged.orders;
         nextNumber = merged.nextNumber;
         deletedIds = merged.del;
+        saveTombstones();
         if (editingId && !orders.some(function (o) { return o.id === editingId; })) {
           editingId = null;
           draft = freshDraft();
@@ -1324,6 +1360,12 @@
       }
 
       function doPublish() {
+        /* Serialize PUTs: concurrent whole-state PUTs can land out of
+           order, letting a pre-delete state overwrite the delete (and
+           its tombstone) on the server. Queue the latest instead. */
+        if (publishInFlight) { publishAgain = true; return; }
+        publishInFlight = true;
+        clearTimeout(publishRetryTimer);
         var body = JSON.stringify(encodeState());
         fetch(roomUrl(), { method: "PUT", headers: { "Content-Type": "application/json" }, body: body })
           .then(function (res) {
@@ -1335,6 +1377,10 @@
             toast("同期に失敗しました。自動で再送します");
             clearTimeout(publishRetryTimer);
             publishRetryTimer = setTimeout(publish, 8000);
+          })
+          .then(function () {
+            publishInFlight = false;
+            if (publishAgain) { publishAgain = false; doPublish(); }
           });
       }
 
@@ -1349,9 +1395,9 @@
           })
           .then(function (payload) {
             if (!payload) return;
-            if (payload.d === deviceId) return;
             var state = decodeState(payload);
             if (!state) return;
+            if (payload.d === deviceId) { healOwnEcho(state); return; }
             applyRemoteState(state, isInitial);
           })
           .catch(function () {
@@ -1394,8 +1440,12 @@
           try { msg = JSON.parse(event.data); } catch (e) { return; }
           var payload = msg && msg.data;
           if (!payload) { finishInitialLoad(); return; }
-          if (payload.d === deviceId) { finishInitialLoad(); return; }
           var state = decodeState(payload);
+          if (payload.d === deviceId) {
+            if (state) healOwnEcho(state);
+            finishInitialLoad();
+            return;
+          }
           if (state) applyRemoteState(state, !initialLoaded);
           finishInitialLoad();
         }
@@ -1448,7 +1498,7 @@
         localDirtyBeforeLoad = false;
         publishQueued = false;
         sseOpen = false;
-        deletedIds = [];
+        deletedIds = loadTombstones();
         eventSources.forEach(function (es) { es.close(); });
         eventSources = [];
         orders = [];
