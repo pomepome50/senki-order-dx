@@ -581,6 +581,10 @@
       .into button[aria-pressed="true"]{background:var(--shr-main)!important;color:#fff!important;border:3px solid var(--shr-main)!important;box-shadow:0 2px 8px rgba(0,119,199,.35)}
       .into button[aria-pressed="true"] .small{color:#fff!important;font-weight:700}
       .into button[aria-pressed="false"]{opacity:.55}
+
+      /* blue-fill-keys */
+      .choice[aria-pressed="true"]{background:var(--shr-main)!important;color:#fff!important;border:3px solid var(--shr-main)!important;box-shadow:0 2px 8px rgba(0,119,199,.35)}
+      button.flash{background:var(--shr-main)!important;color:#fff!important;border-color:var(--shr-main)!important}
 </style>
   </head>
   <body>
@@ -2153,6 +2157,13 @@
       renderList();
       showView(kitchenMode ? "list" : "step1");
       startSync();
-    </script>
+    
+      document.addEventListener("pointerdown", function (e) {
+        var b = e.target.closest && e.target.closest(".preset,[data-quick],[data-opt],.choice");
+        if (!b) return;
+        b.classList.add("flash");
+        setTimeout(function () { b.classList.remove("flash"); }, 600);
+      });
+</script>
   </body>
 </html>
