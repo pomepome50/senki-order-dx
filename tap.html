@@ -869,13 +869,24 @@
         return !!audioCtx && audioCtx.state === "running";
       }
 
+      /* The kitchen buzzer (and vibration) is for the kitchen display
+         only; input devices stay quiet apart from key beeps. The body
+         class is the live display state, so toggling キッチン表示
+         takes effect immediately. */
+      function isKitchenDisplay() {
+        return document.body.classList.contains("kitchen");
+      }
+
       function updateSoundUi() {
+        var kitchen = isKitchenDisplay();
         var note = !soundOn
           ? "通知音はOFFです。新しい注文は画面表示だけで知らせます。"
-          : audioReady()
-            ? "他の端末から新しい注文が入ると厨房ブザーが鳴ります。キッチン用タブレットは注文リストを開いたまま、音量を上げて置いてください。"
-            : "他の端末から新しい注文が入ると厨房ブザーが鳴ります。音を有効にするため、最初に画面を1回タップしてください。";
-        var key = (soundOn ? "on" : "off") + "|" + note;
+          : !kitchen
+            ? "厨房ブザーはキッチン表示の端末だけで鳴ります。この端末ではキー操作の音だけ鳴ります。"
+            : audioReady()
+              ? "他の端末から新しい注文が入ると厨房ブザーが鳴ります。キッチン用タブレットは注文リストを開いたまま、音量を上げて置いてください。"
+              : "他の端末から新しい注文が入ると厨房ブザーが鳴ります。音を有効にするため、最初に画面を1回タップしてください。";
+        var key = (soundOn ? "on" : "off") + "|" + (kitchen ? "kitchen" : "input") + "|" + note;
         if (key === soundUiCache) return;
         soundUiCache = key;
         var toggle = $("sound-toggle");
@@ -994,9 +1005,13 @@
       }
 
       function notifyNewOrders(arrived) {
-        if (soundOn) playBuzzer(false);
-        if (navigator.vibrate) {
-          try { navigator.vibrate([250, 120, 250, 120, 250]); } catch (e) { /* noop */ }
+        /* Buzzer + vibration only on the kitchen display; input
+           devices get the toast/flash only (key beeps still sound). */
+        if (isKitchenDisplay()) {
+          if (soundOn) playBuzzer(false);
+          if (navigator.vibrate) {
+            try { navigator.vibrate([250, 120, 250, 120, 250]); } catch (e) { /* noop */ }
+          }
         }
         var nums = arrived.map(function (o) { return "#" + o.number; }).join("、");
         var msg = arrived.length === 1
@@ -1016,6 +1031,8 @@
         if (soundOn) playConfirm();
       });
       $("sound-test").addEventListener("click", function () {
+        /* Explicit test: sounds even on input devices so the buzzer
+           volume can be checked before switching to キッチン表示. */
         playBuzzer(true);
         updateSoundUi();
       });
@@ -1562,6 +1579,7 @@
         var btn = $("kitchen-toggle");
         btn.setAttribute("aria-pressed", String(kitchenMode));
         btn.textContent = kitchenMode ? "キッチン表示：ON" : "キッチン表示";
+        updateSoundUi();
       }
       $("kitchen-toggle").addEventListener("click", function () {
         kitchenMode = !kitchenMode;
