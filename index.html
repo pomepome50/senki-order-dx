@@ -590,6 +590,11 @@
       #menu-sticky{position:sticky;top:8px;z-index:60;background:#fff;border:2px solid var(--shr-main);border-radius:8px;padding:8px 12px;margin:0 0 12px;font-size:15px;line-height:1.5;white-space:pre-wrap;box-shadow:0 2px 8px rgba(0,0,0,.12)}
       #menu-sticky .lbl{font-size:12px;color:var(--shr-main);font-weight:700;display:block}
       #menu-sticky.empty{border-color:var(--shr-border);color:#888}
+      #menu-sticky{display:flex;gap:10px;align-items:flex-start}
+      #menu-sticky .sticky-main{flex:1;min-width:0}
+      #menu-del-last{flex:none;min-height:40px;padding:6px 10px;font-size:13px;font-weight:700;background:#fff;color:#c62828;border:1px solid #c62828;border-radius:6px;cursor:pointer}
+      #menu-del-last:active{background:#c62828;color:#fff}
+      #menu-sticky.empty #menu-del-last{display:none}
 </style>
   </head>
   <body>
@@ -631,7 +636,7 @@
           <span><span class="dot">2</span> ポイント・支払い</span>
         </p>
 
-        <div id="menu-sticky" class="empty"><span class="lbl">入力中のメニュー</span><span id="menu-sticky-text">（未入力）</span></div>
+        <div id="menu-sticky" class="empty"><div class="sticky-main"><span class="lbl">入力中のメニュー</span><span id="menu-sticky-text">（未入力）</span></div><button type="button" id="menu-del-last">最後の1品を消す</button></div>
 <section class="card" aria-label="店内・持ち帰り">
           <div class="into" id="into">
             <button type="button" data-type="IN" aria-pressed="false">
@@ -984,7 +989,7 @@
       /* Firebase Realtime Database (free Spark plan, user's own project).
          Whole state stored at rooms/<room>; REST PUT/GET + SSE stream. */
       var SYNC_DB = "https://senki-order-dx-default-rtdb.asia-southeast1.firebasedatabase.app";
-      var lastRemoteT = 0;
+      var deletedIds = []; /* tombstones: ids deleted here or learned from peers */
       var publishRetryTimer = null;
       var initialLoaded = false;
       var localDirtyBeforeLoad = false;
@@ -1017,14 +1022,34 @@
         } catch (e) { /* sandboxed frame may refuse; room code still works */ }
       }
 
+      var ROOM_STORAGE_KEY = "senki-room";
+      function saveRoom() {
+        try { window.localStorage.setItem(ROOM_STORAGE_KEY, room); } catch (e) { /* storage unavailable */ }
+      }
+      function loadSavedRoom() {
+        try { return normalizeRoom(window.localStorage.getItem(ROOM_STORAGE_KEY)); }
+        catch (e) { return null; }
+      }
+
       function initRoom() {
         var fromUrl = null;
         try {
           fromUrl = normalizeRoom(new URLSearchParams(window.location.search).get("room"));
         } catch (e) { fromUrl = null; }
-        if (fromUrl) return fromUrl;
+        if (fromUrl) {
+          room = fromUrl;
+          saveRoom();
+          return fromUrl;
+        }
+        var saved = loadSavedRoom();
+        if (saved) {
+          room = saved;
+          reflectRoomInUrl();
+          return saved;
+        }
         var generated = randomToken(12);
         room = generated;
+        saveRoom();
         reflectRoomInUrl();
         return generated;
       }
@@ -1063,7 +1088,8 @@
               }, 0),
               o.printed ? (o.dupWarn ? 2 : 1) : 0
             ];
-          })
+          }),
+          del: deletedIds.slice(-100)
         };
       }
 
@@ -1104,11 +1130,88 @@
             dupWarn: payload.v >= 4 && row[6] === 2
           });
         }
-        var maxNum = list.reduce(function (m, o) { return Math.max(m, o.number); }, 0);
+        var del = Array.isArray(payload.del)
+          ? payload.del.filter(function (x) { return typeof x === "string" || typeof x === "number"; })
+              .map(function (x) { return String(x); }).slice(-100)
+          : [];
         return {
           orders: list,
-          nextNumber: wrapNumber(payload.n)
+          nextNumber: wrapNumber(payload.n),
+          del: del
         };
+      }
+
+      /* ---- merge core (pure; unit-tested in Node) ----
+         Union by id so simultaneous edits on two devices do not erase
+         each other. Same id: remote fields win, printed is OR so a
+         completed slip never comes back. Tombstones (del) remove ids
+         on every device. No wall-clock comparison: a device with a
+         skewed clock still syncs. */
+      /* merge-core:start */
+      function mergeStates(local, remote) {
+        var tomb = [];
+        (remote.del || []).concat(local.del || []).forEach(function (id) {
+          id = String(id);
+          if (tomb.indexOf(id) < 0) tomb.push(id);
+        });
+        tomb = tomb.slice(-100);
+        var tombSet = {};
+        tomb.forEach(function (id) { tombSet[id] = true; });
+        var localById = {};
+        (local.orders || []).forEach(function (o) { localById[o.id] = o; });
+        var merged = [];
+        var seen = {};
+        (remote.orders || []).forEach(function (o) {
+          if (tombSet[o.id] || seen[o.id]) return;
+          seen[o.id] = true;
+          var mine = localById[o.id];
+          if (mine && mine.printed && !o.printed) {
+            merged.push(Object.assign({}, o, { printed: true, dupWarn: !!(mine.dupWarn || o.dupWarn) }));
+          } else if (mine && o.printed && mine.dupWarn && !o.dupWarn) {
+            merged.push(Object.assign({}, o, { dupWarn: true }));
+          } else {
+            merged.push(o);
+          }
+        });
+        (local.orders || []).forEach(function (o) {
+          if (tombSet[o.id] || seen[o.id]) return;
+          seen[o.id] = true;
+          merged.push(o);
+        });
+        /* nextNumber: pick the more advanced of the two (forward distance
+           within the 1-15 cycle), then skip numbers still in use. */
+        var ln = wrapNumber(local.nextNumber), rn = wrapNumber(remote.nextNumber);
+        var fwd = ((rn - ln) % 15 + 15) % 15;
+        var next = fwd <= 7 ? rn : ln;
+        if (merged.length && merged.length < 15) {
+          var used = {};
+          merged.forEach(function (o) { used[o.number] = true; });
+          var guard = 0;
+          while (used[next] && guard++ < 15) next = wrapNumber(next + 1);
+        }
+        return { orders: merged, nextNumber: next, del: tomb };
+      }
+      function stateSignature(state) {
+        return JSON.stringify([
+          state.nextNumber,
+          state.del || [],
+          (state.orders || []).map(function (o) {
+            return [o.id, o.number, o.type, o.menu, o.point,
+              (o.pays || []).join("+"), o.printed ? (o.dupWarn ? 2 : 1) : 0];
+          })
+        ]);
+      }
+      /* merge-core:end */
+
+      function addTombstone(id) {
+        id = String(id);
+        deletedIds = deletedIds.filter(function (x) { return x !== id; });
+        deletedIds.push(id);
+        deletedIds = deletedIds.slice(-100);
+      }
+      function removeTombstone(id) {
+        id = String(id);
+        deletedIds = deletedIds.filter(function (x) { return x !== id; });
       }
 
       /* silent=true for the initial load (and room join), so orders that
@@ -1117,9 +1220,12 @@
       function applyRemoteState(state, silent) {
         var prevIds = {};
         orders.forEach(function (o) { prevIds[o.id] = true; });
-        var arrived = state.orders.filter(function (o) { return !prevIds[o.id]; });
-        orders = state.orders;
-        nextNumber = state.nextNumber;
+        var merged = mergeStates(
+          { orders: orders, nextNumber: nextNumber, del: deletedIds }, state);
+        var arrived = merged.orders.filter(function (o) { return !prevIds[o.id]; });
+        orders = merged.orders;
+        nextNumber = merged.nextNumber;
+        deletedIds = merged.del;
         if (editingId && !orders.some(function (o) { return o.id === editingId; })) {
           editingId = null;
           draft = freshDraft();
@@ -1137,7 +1243,7 @@
         renderList();
         if (!silent && arrived.length) {
           notifyNewOrders(arrived);
-          var printed = state.orders.filter(function (x) { return x.printed; });
+          var printed = orders.filter(function (x) { return x.printed; });
           var dupArrived = arrived.some(function (a) {
             return printed.some(function (p) {
               return p.id !== a.id && p.type === a.type && p.menu === a.menu;
@@ -1145,6 +1251,9 @@
           });
           if (dupArrived) toast("⚠ 新しい注文が伝票出力済と同じ内容です（重複かも）");
         }
+        /* propagate local-only orders / tombstones / printed back out,
+           but only when the merge actually changed something */
+        if (stateSignature(merged) !== stateSignature(state)) publish();
       }
 
       function markSeen(id) {
@@ -1184,6 +1293,7 @@
       function fetchLatest(isInitial) {
         var controller = window.AbortController ? new AbortController() : null;
         var timer = controller ? setTimeout(function () { controller.abort(); }, 8000) : null;
+        var failed = false;
         return fetch(roomUrl(), controller ? { signal: controller.signal } : {})
           .then(function (res) {
             if (!res.ok) throw new Error("fetch failed");
@@ -1191,40 +1301,32 @@
           })
           .then(function (payload) {
             if (!payload) return;
+            if (payload.d === deviceId) return;
             var state = decodeState(payload);
             if (!state) return;
-            var t = Number(payload.t) || 0;
-            if (t && t <= lastRemoteT && !isInitial) return;
-            if (t > lastRemoteT) lastRemoteT = t;
-            if (payload.d === deviceId) return;
-            if (isInitial && localDirtyBeforeLoad) {
-              var remoteIds = {};
-              state.orders.forEach(function (o) { remoteIds[o.id] = true; });
-              var merged = state.orders.concat(
-                orders.filter(function (o) { return !remoteIds[o.id]; })
-              );
-              applyRemoteState({
-                orders: merged,
-                nextNumber: wrapNumber(Math.max(state.nextNumber, nextNumber))
-              }, isInitial);
-            } else {
-              applyRemoteState(state, isInitial);
-            }
+            applyRemoteState(state, isInitial);
           })
           .catch(function () {
+            failed = true;
             if (!sseOpen) setSyncStatus("offline");
           })
           .then(function () {
             if (timer) clearTimeout(timer);
-            if (isInitial) {
-              initialLoaded = true;
-              localDirtyBeforeLoad = false;
-              if (publishQueued) {
-                publishQueued = false;
-                publish();
-              }
-            }
+            /* on initial failure stay unloaded: publishing now would
+               overwrite orders we never saw. The SSE snapshot (or a
+               later successful fetch) completes the load and flushes. */
+            if (isInitial && !failed) finishInitialLoad();
           });
+      }
+
+      function finishInitialLoad() {
+        if (initialLoaded) return;
+        initialLoaded = true;
+        localDirtyBeforeLoad = false;
+        if (publishQueued) {
+          publishQueued = false;
+          publish();
+        }
       }
 
       function connectSse() {
@@ -1243,14 +1345,11 @@
           var msg;
           try { msg = JSON.parse(event.data); } catch (e) { return; }
           var payload = msg && msg.data;
-          if (!payload || payload.d === deviceId) return;
-          var t = Number(payload.t) || 0;
-          if (t && t <= lastRemoteT) return;
+          if (!payload) { finishInitialLoad(); return; }
+          if (payload.d === deviceId) { finishInitialLoad(); return; }
           var state = decodeState(payload);
-          if (state) {
-            if (t > lastRemoteT) lastRemoteT = t;
-            applyRemoteState(state, !initialLoaded);
-          }
+          if (state) applyRemoteState(state, !initialLoaded);
+          finishInitialLoad();
         }
         es.addEventListener("put", onData);
         es.addEventListener("patch", onData);
@@ -1294,13 +1393,14 @@
           return;
         }
         room = code;
+        saveRoom();
         reflectRoomInUrl();
         seenMsgIds = {};
         initialLoaded = false;
         localDirtyBeforeLoad = false;
         publishQueued = false;
         sseOpen = false;
-        lastRemoteT = 0;
+        deletedIds = [];
         eventSources.forEach(function (es) { es.close(); });
         eventSources = [];
         orders = [];
@@ -2012,6 +2112,7 @@
         var index = orders.indexOf(order);
         if (index < 0) return;
         orders.splice(index, 1);
+        addTombstone(order.id);
         if (editingId === order.id) {
           editingId = null;
           draft = freshDraft();
@@ -2020,7 +2121,10 @@
         renderList();
         publish();
         toast("#" + order.number + " を" + verb + "しました", "元に戻す", function () {
-          orders.splice(Math.min(index, orders.length), 0, order);
+          removeTombstone(order.id);
+          /* new id: peers may already hold the tombstone for the old id */
+          var restored = Object.assign({}, order, { id: order.id + "-u" + Date.now() });
+          orders.splice(Math.min(index, orders.length), 0, restored);
           renderList();
           publish();
         });
@@ -2113,6 +2217,7 @@
             var dup = prevPrinted.some(function (x) {
               return x.type === o.type && x.menu === o.menu;
             });
+            prevPrinted.forEach(function (x) { addTombstone(x.id); });
             orders = orders.filter(function (x) { return !x.printed || x.id === o.id; });
             o.printed = true;
             o.dupWarn = dup;
@@ -2148,6 +2253,7 @@
         $("modal-back").classList.remove("show");
         var savedOrders = orders;
         var savedNext = nextNumber;
+        savedOrders.forEach(function (o) { addTombstone(o.id); });
         orders = [];
         nextNumber = 1;
         if (editingId) {
@@ -2158,7 +2264,10 @@
         renderList();
         publish();
         toast("全消去して番号を #1 に戻しました", "元に戻す", function () {
-          orders = savedOrders;
+          savedOrders.forEach(function (o) { removeTombstone(o.id); });
+          orders = savedOrders.map(function (o, i) {
+            return Object.assign({}, o, { id: o.id + "-u" + Date.now() + "-" + i });
+          });
           nextNumber = savedNext;
           renderList();
           publish();
@@ -2187,6 +2296,16 @@
       (function(){
         var bar=document.getElementById("menu-sticky"), txt=document.getElementById("menu-sticky-text"), menu=document.getElementById("menu");
         if(!bar||!menu) return;
+        var delBtn=document.getElementById("menu-del-last");
+        if(delBtn) delBtn.addEventListener("click", function(){
+          var lines=(menu.value||"").split("\n");
+          for(var i=lines.length-1;i>=0;i--){
+            if(lines[i].trim()){ lines.splice(i,1); break; }
+          }
+          var rest=lines.join("\n").replace(/\n+$/,"");
+          menu.value=rest?rest+"\n":"";
+          menu.dispatchEvent(new Event("input",{bubbles:true}));
+        });
         setInterval(function(){
           var v=(menu.value||"").trim();
           var show=v||"（未入力）";
