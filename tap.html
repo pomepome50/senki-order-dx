@@ -598,7 +598,7 @@
 
       /* sticky quick keys + collapsible notes */
       #menu-sticky{flex-wrap:wrap}
-      #menu-sticky .sticky-main{max-height:4.6em;overflow-y:auto}
+      #menu-sticky .sticky-main{max-height:min(10.6em,30vh);overflow-y:auto}
       .sticky-quick{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;width:100%}
       .sticky-quick button{min-height:44px;padding:4px 2px;font-size:15px;font-weight:700;background:#fff;border:1px solid var(--shr-border);border-radius:6px;color:var(--shr-text);cursor:pointer;touch-action:manipulation}
       /* selectable lines in sticky bar */
@@ -2547,7 +2547,8 @@
           }
           renderSticky(true);
         });
-        var lastSig=null;
+        var lastSig=null, prevLineCount=0, prevSelected=-1, firstRender=true;
+        var stickyMain=bar.querySelector(".sticky-main");
         function renderSticky(force){
           var raw=menu.value||"";
           var lines=raw.split("\n");
@@ -2558,7 +2559,13 @@
           var v=raw.trim();
           bar.classList.toggle("empty",!v);
           txt.textContent="";
-          if(!v){ txt.textContent="（未入力）"; return; }
+          var lineCount=0;
+          lines.forEach(function(line){ if(line.trim()) lineCount++; });
+          if(!v){
+            txt.textContent="（未入力）";
+            prevLineCount=0; prevSelected=selectedLineIndex; firstRender=false;
+            return;
+          }
           lines.forEach(function(line,i){
             if(!line.trim()) return;
             var span=document.createElement("span");
@@ -2570,8 +2577,23 @@
             span.textContent=line.trim();
             txt.appendChild(span);
           });
-          var sel=force?txt.querySelector(".sticky-line.selected"):null;
-          if(sel && sel.scrollIntoView) sel.scrollIntoView({block:"nearest"});
+          /* Follow only on line added / selection changed, so manually
+             scrolling up inside the bar is never yanked back down.
+             Scroll the bar's own container only, never the page. */
+          if(stickyMain){
+            if(firstRender || lineCount>prevLineCount){
+              stickyMain.scrollTop=stickyMain.scrollHeight;
+            }else if(selectedLineIndex!==prevSelected && selectedLineIndex>=0){
+              var sel=txt.querySelector(".sticky-line.selected");
+              if(sel){
+                var selTop=sel.offsetTop-stickyMain.offsetTop;
+                if(selTop<stickyMain.scrollTop) stickyMain.scrollTop=selTop;
+                else if(selTop+sel.offsetHeight>stickyMain.scrollTop+stickyMain.clientHeight)
+                  stickyMain.scrollTop=selTop+sel.offsetHeight-stickyMain.clientHeight;
+              }
+            }
+          }
+          prevLineCount=lineCount; prevSelected=selectedLineIndex; firstRender=false;
         }
         renderSticky(true);
         setInterval(function(){ renderSticky(false); },250);
