@@ -785,7 +785,7 @@
       var PRESETS_D3 = ["コーンソフト", "カップソフト", "コーンチョコ", "カップチョコ", "コーン黒糖", "カップ黒糖", "コーン抹茶", "カップ抹茶", "コーンマロン", "カップマロン"];
       var PRESETS_1 = ["Aサンド", "チーズAサンド", "Bサンド", "カマンBサンド", "ローストビーフ"];
       var PRESETS_3 = ["ドバイチョコ", "キャラメル", "チーズケーキ", "モンブラン", "かぼちゃのタルト", "ミルクレープ"];
-      var PRESETS_2 = ["ジャーマン", "ロングジャーマン", "レタスドッグ", "ロングレタス", "ツナチェダー", "カルツォーネ", "大豆", "トースト", "チーズトースト", "フレンチハニー", "フレンチバナナ"];
+      var PRESETS_2 = ["ジャーマン", "ロングジャーマン", "レタスドッグ", "ロングレタス", "ツナチェダー", "カルツォーネ", "大豆のミート", "トースト", "チーズトースト", "フレンチハニー", "フレンチバナナ"];
       var POINT_OPTIONS = ["なし", "POS完結", "WAON POINT"];
       /* payment methods, grouped by category */
       var PAY_GROUPS = [
@@ -2122,12 +2122,14 @@
         var name = s.replace(/\s+/g, "");
         var ABBREV = {"沖縄黒糖ラテ": "黒糖ラテ", "りんご香るロイヤルミルクティー": "りんごロイヤル",
           "温州みかんジュース": "みかんジュース", "国産りんごジュース": "りんごジュース",
-          "タピオカ黒糖ミルク": "タピオカ黒糖", "タピオカロイヤルミルクティー": "タピオカロイヤル"};
+          "タピオカ黒糖ミルク": "タピオカ黒糖", "タピオカロイヤルミルクティー": "タピオカロイヤル", "アイスコーヒー": "アイス",
+          "カフェラテ": "ラテ", "アイスカフェラテ": "アイスラテ",
+          "プレミアムアイスカフェラテ": "プレミアムアイスラテ"};
         if (ABBREV[name]) name = ABBREV[name];
         var qtyText = qty && qty > 1 ? "×" + qty : null;
         if (!name) {
           if (temp === "アイス") {
-            return { kind: "drink", text: [(size ? size + "・" : "") + "アイスコーヒー", optText || null, qtyText].filter(Boolean).join(" ") };
+            return { kind: "drink", text: [(size ? size + "・" : "") + "アイス", optText || null, qtyText].filter(Boolean).join(" ") };
           }
           if (temp || size) {
             return { kind: "other", text: [temp, size, optText || null, qtyText].filter(Boolean).join(" ") };
@@ -2252,7 +2254,7 @@
           var fixedTemp = plainTea || icedTea ||
             /ブレンド|アメリカン|エスプレッソ|ジュース|タピオカ|シェイク|フロート/.test(compact);
           var fixedSize = plainTea ||
-            /アメリカン|エスプレッソ|タピオカ|プレミアムアイスカフェラテ|シェイク|フロート/.test(compact);
+            /アメリカン|エスプレッソ|タピオカ|プレミアムアイス(カフェ)?ラテ|シェイク|フロート/.test(compact);
           var hasTemp = /ホット|アイス/.test(compact);
           var hasSize = /(^|[\s・])[SML]([\s・]|$)/.test(name) || /^[SML]・/.test(name) || / [SML]$/.test(name);
           var lack = [];
