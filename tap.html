@@ -687,6 +687,8 @@
           <div class="preset-grid" id="preset-grid-d2"></div>
           <div class="preset-sep" aria-hidden="true">ソフトクリーム</div>
           <div class="preset-grid" id="preset-grid-d3"></div>
+          <div class="preset-sep" aria-hidden="true">カフェインレス・シェイク</div>
+          <div class="preset-grid" id="preset-grid-d4"></div>
         </section>
 
         <section class="card" aria-label="フードプリセット">
@@ -781,8 +783,9 @@
       "use strict";
 
       var PRESETS_D1 = ["ブレンド", "アイスコーヒー", "アメリカン", "エスプレッソ", "カフェラテ", "豆乳ラテ", "ハニーカフェオレ", "アーモンドラテ", "沖縄黒糖ラテ", "抹茶ラテ", "抹茶豆乳ラテ", "ココア", "カフェモカ", "プレミアムアイスカフェラテ"];
-      var PRESETS_D2 = ["ティー", "アイスティー", "ロイヤルミルクティー", "りんご香るロイヤルミルクティー", "ルイボスティー", "アイスルイボスティー", "豆乳ティー", "温州みかんジュース", "国産りんごジュース", "タピオカ黒糖ミルク", "タピオカロイヤルミルクティー", "カフェインレスコーヒー", "カフェインレスラテ", "カフェインレスアイスハニーカフェオレ", "カフェインレス豆乳ラテ", "バナナシェイク", "ミルクシェイク", "コーヒーシェイク"];
+      var PRESETS_D2 = ["ティー", "アイスティー", "ロイヤルミルクティー", "りんご香るロイヤルミルクティー", "ルイボスティー", "アイスルイボスティー", "豆乳ティー", "温州みかんジュース", "国産りんごジュース", "タピオカ黒糖ミルク", "タピオカロイヤルミルクティー"];
       var PRESETS_D3 = ["コーンソフト", "カップソフト", "コーンチョコ", "カップチョコ", "コーン黒糖", "カップ黒糖", "コーン抹茶", "カップ抹茶", "コーンマロン", "カップマロン"];
+      var PRESETS_D4 = ["カフェインレスコーヒー", "カフェインレスラテ", "カフェインレスアイスハニーカフェオレ", "カフェインレス豆乳ラテ", "バナナシェイク", "ミルクシェイク", "コーヒーシェイク"];
       var PRESETS_1 = ["Aサンド", "チーズAサンド", "Bサンド", "カマンBサンド", "ローストビーフ"];
       var PRESETS_3 = ["ドバイチョコ", "キャラメル", "チーズケーキ", "モンブラン", "かぼちゃのタルト", "ミルクレープ"];
       var PRESETS_2 = ["ジャーマン", "ロングジャーマン", "レタスドッグ", "ロングレタス", "ツナチェダー", "カルツォーネ", "大豆のミート", "トースト", "チーズトースト", "フレンチハニー", "フレンチバナナ"];
@@ -2043,6 +2046,7 @@
       buildPresets("preset-grid-d1", PRESETS_D1);
       buildPresets("preset-grid-d2", PRESETS_D2);
       buildPresets("preset-grid-d3", PRESETS_D3);
+      buildPresets("preset-grid-d4", PRESETS_D4);
       buildPresets("preset-grid-1", PRESETS_1);
       buildPresets("preset-grid-2", PRESETS_2);
       buildPresets("preset-grid-3", PRESETS_3);
