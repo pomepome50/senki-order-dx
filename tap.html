@@ -821,6 +821,9 @@
 
       var orders = [];
       var nextNumber = 1;
+      /* reset epoch: bumped on 全消去 (and its undo) so the number
+         reset wins over a peer's more-advanced nextNumber in merge. */
+      var resetEpoch = 0;
       /* order numbers cycle 1-15 (only 15 physical number tags) */
       function wrapNumber(n) { n = Math.floor(Number(n)) || 1; return ((n - 1) % 15 + 15) % 15 + 1; }
       var editingId = null;
@@ -1080,6 +1083,7 @@
          per room so a reload (or an old-version peer overwriting the
          server state without del) cannot resurrect deleted orders. */
       var deletedIds = loadTombstones();
+      resetEpoch = loadEpoch();
       var publishRetryTimer = null;
       var publishInFlight = false;
       var publishAgain = false;
@@ -1170,6 +1174,7 @@
           d: deviceId,
           t: Date.now(),
           n: nextNumber,
+          e: resetEpoch,
           o: orders.map(function (o) {
             return [
               o.id, o.number, o.type === "TO" ? 1 : 0, o.menu,
@@ -1229,6 +1234,7 @@
         return {
           orders: list,
           nextNumber: wrapNumber(payload.n),
+          epoch: Math.max(0, Math.floor(Number(payload.e)) || 0),
           del: del
         };
       }
@@ -1270,22 +1276,33 @@
           seen[o.id] = true;
           merged.push(o);
         });
-        /* nextNumber: pick the more advanced of the two (forward distance
-           within the 1-15 cycle), then skip numbers still in use. */
+        /* nextNumber: a newer reset epoch (全消去) wins outright, so a
+           peer's advanced number cannot undo the reset to #1. Same
+           epoch: pick the more advanced of the two (forward distance
+           within the 1-15 cycle). Then skip numbers still in use. */
+        var le = Math.max(0, Math.floor(Number(local.epoch)) || 0);
+        var re = Math.max(0, Math.floor(Number(remote.epoch)) || 0);
+        var epoch = Math.max(le, re);
         var ln = wrapNumber(local.nextNumber), rn = wrapNumber(remote.nextNumber);
-        var fwd = ((rn - ln) % 15 + 15) % 15;
-        var next = fwd <= 7 ? rn : ln;
+        var next;
+        if (le !== re) {
+          next = le > re ? ln : rn;
+        } else {
+          var fwd = ((rn - ln) % 15 + 15) % 15;
+          next = fwd <= 7 ? rn : ln;
+        }
         if (merged.length && merged.length < 15) {
           var used = {};
           merged.forEach(function (o) { used[o.number] = true; });
           var guard = 0;
           while (used[next] && guard++ < 15) next = wrapNumber(next + 1);
         }
-        return { orders: merged, nextNumber: next, del: tomb };
+        return { orders: merged, nextNumber: next, epoch: epoch, del: tomb };
       }
       function stateSignature(state) {
         return JSON.stringify([
           state.nextNumber,
+          state.epoch || 0,
           state.del || [],
           (state.orders || []).map(function (o) {
             return [o.id, o.number, o.type, o.menu, o.point,
@@ -1303,6 +1320,21 @@
             ? list.filter(function (x) { return typeof x === "string"; }).slice(-100)
             : [];
         } catch (e) { return []; }
+      }
+      function loadEpoch() {
+        try {
+          return Math.max(0, Math.floor(Number(
+            window.localStorage.getItem("senki-epoch-" + room))) || 0);
+        } catch (e) { return 0; }
+      }
+      function saveEpoch() {
+        try {
+          window.localStorage.setItem("senki-epoch-" + room, String(resetEpoch));
+        } catch (e) { /* storage unavailable */ }
+      }
+      function bumpEpoch() {
+        resetEpoch = Math.max(Date.now(), resetEpoch + 1);
+        saveEpoch();
       }
       function saveTombstones() {
         try {
@@ -1333,7 +1365,8 @@
         var missingTomb = deletedIds.some(function (id) {
           return (state.del || []).indexOf(id) < 0;
         });
-        if (resurrected || missingTomb) publish();
+        var epochLost = resetEpoch > (state.epoch || 0);
+        if (resurrected || missingTomb || epochLost) publish();
       }
 
       /* silent=true for the initial load (and room join), so orders that
@@ -1343,10 +1376,12 @@
         var prevIds = {};
         orders.forEach(function (o) { prevIds[o.id] = true; });
         var merged = mergeStates(
-          { orders: orders, nextNumber: nextNumber, del: deletedIds }, state);
+          { orders: orders, nextNumber: nextNumber, epoch: resetEpoch, del: deletedIds }, state);
         var arrived = merged.orders.filter(function (o) { return !prevIds[o.id]; });
         orders = merged.orders;
         nextNumber = merged.nextNumber;
+        resetEpoch = merged.epoch;
+        saveEpoch();
         deletedIds = merged.del;
         saveTombstones();
         if (editingId && !orders.some(function (o) { return o.id === editingId; })) {
@@ -1538,6 +1573,7 @@
         publishQueued = false;
         sseOpen = false;
         deletedIds = loadTombstones();
+        resetEpoch = loadEpoch();
         eventSources.forEach(function (es) { es.close(); });
         eventSources = [];
         orders = [];
@@ -2553,6 +2589,7 @@
         savedOrders.forEach(function (o) { addTombstone(o.id); });
         orders = [];
         nextNumber = 1;
+        bumpEpoch();
         if (editingId) {
           editingId = null;
           draft = freshDraft();
@@ -2566,6 +2603,7 @@
             return Object.assign({}, o, { id: o.id + "-u" + Date.now() + "-" + i });
           });
           nextNumber = savedNext;
+          bumpEpoch();
           renderList();
           publish();
         });
