@@ -622,6 +622,10 @@
       .sticky-opt-custom{grid-column:1/-1;display:flex;gap:6px}
       .sticky-opt-custom input{flex:1.4;min-width:0;min-height:44px;padding:4px 8px;font-size:16px;color:var(--shr-text);background:#fff;border:2px solid #d32f2f;border-radius:6px}
       .sticky-opt-custom button{flex:1;min-height:44px;padding:4px 2px;font-size:13px;font-weight:800;color:#fff;background:#d32f2f;border:2px solid #d32f2f;border-radius:6px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+      /* free input: inside the option fold, for items with no preset key */
+      .sticky-free{grid-column:1/-1;display:flex;gap:6px}
+      .sticky-free input{flex:2.2;min-width:0;min-height:44px;padding:4px 8px;font-size:16px;color:var(--shr-text);background:#fff;border:2px solid var(--shr-main);border-radius:6px}
+      .sticky-free button{flex:1;min-height:44px;padding:4px 2px;font-size:13px;font-weight:800;color:#fff;background:var(--shr-main);border:2px solid var(--shr-main);border-radius:6px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
       /* selectable lines in sticky bar */
       .sticky-line{display:block;padding:3px 6px;border-radius:4px;cursor:pointer;touch-action:manipulation}
       .sticky-line.selected{background:#e6f4fb;outline:2px solid var(--shr-main);font-weight:700}
@@ -698,7 +702,7 @@
           <span><span class="dot">2</span> 注文確認</span>
         </p>
 
-        <div id="menu-sticky" class="empty"><div class="sticky-main"><span class="lbl">入力中のメニュー（行タップで選択）</span><span id="menu-sticky-text">（未入力）</span></div><div class="sticky-del-col"><button type="button" id="menu-del-last">最後の1品を消す</button><button type="button" id="menu-del-selected" class="hidden">選択した行を消す</button></div><div class="sticky-quick" aria-label="サイズ・温度・個数キー"><button type="button" data-quick="R">R</button><button type="button" data-quick="L">L</button><button type="button" data-quick="ホット">ホット</button><button type="button" data-quick="アイス">アイス</button><button type="button" data-quick="×2">×2</button><button type="button" data-quick="×3">×3</button></div><button type="button" id="sticky-opt-toggle" aria-expanded="false" aria-controls="sticky-opt-panel">オプション ▾</button><div class="sticky-opt-panel hidden" id="sticky-opt-panel" aria-label="オプションキー"><button type="button" class="opt-drink" data-opt="氷抜き">氷抜き</button><button type="button" class="opt-drink" data-opt="氷なし">氷なし</button><button type="button" class="opt-drink" data-opt="氷多め">氷多め</button><button type="button" class="opt-food" data-opt="マスタード抜き">マスタード抜き</button><button type="button" class="opt-food" data-opt="マヨ抜き">マヨ抜き</button><button type="button" class="opt-food" data-opt="マヨ多め">マヨ多め</button><button type="button" class="opt-food" data-opt="ケチャップ追加">ケチャップ追加</button><button type="button" class="opt-food" data-opt="ハーフカット">ハーフカット</button><button type="button" class="opt-food" data-opt="ジャム">ジャム</button><button type="button" class="opt-other" data-opt="引換券">引換券</button><button type="button" class="opt-drink" data-opt="TOカップ">TOカップ</button><button type="button" class="opt-drink" data-opt="フロート">フロート</button><div class="sticky-opt-custom"><input type="text" id="sticky-opt-input" placeholder="食材名（例：アボカド）" autocomplete="off" aria-label="食材名"><button type="button" data-opt-suffix="抜き">抜き</button><button type="button" data-opt-suffix="少なめ">少なめ</button><button type="button" data-opt-suffix="多め">多め</button></div></div></div>
+        <div id="menu-sticky" class="empty"><div class="sticky-main"><span class="lbl">入力中のメニュー（行タップで選択）</span><span id="menu-sticky-text">（未入力）</span></div><div class="sticky-del-col"><button type="button" id="menu-del-last">最後の1品を消す</button><button type="button" id="menu-del-selected" class="hidden">選択した行を消す</button></div><div class="sticky-quick" aria-label="サイズ・温度・個数キー"><button type="button" data-quick="R">R</button><button type="button" data-quick="L">L</button><button type="button" data-quick="ホット">ホット</button><button type="button" data-quick="アイス">アイス</button><button type="button" data-quick="×2">×2</button><button type="button" data-quick="×3">×3</button></div><button type="button" id="sticky-opt-toggle" aria-expanded="false" aria-controls="sticky-opt-panel">オプション ▾</button><div class="sticky-opt-panel hidden" id="sticky-opt-panel" aria-label="オプションキー"><button type="button" class="opt-drink" data-opt="氷抜き">氷抜き</button><button type="button" class="opt-drink" data-opt="氷なし">氷なし</button><button type="button" class="opt-drink" data-opt="氷多め">氷多め</button><button type="button" class="opt-food" data-opt="マスタード抜き">マスタード抜き</button><button type="button" class="opt-food" data-opt="マヨ抜き">マヨ抜き</button><button type="button" class="opt-food" data-opt="マヨ多め">マヨ多め</button><button type="button" class="opt-food" data-opt="ケチャップ追加">ケチャップ追加</button><button type="button" class="opt-food" data-opt="ハーフカット">ハーフカット</button><button type="button" class="opt-food" data-opt="ジャム">ジャム</button><button type="button" class="opt-other" data-opt="引換券">引換券</button><button type="button" class="opt-drink" data-opt="TOカップ">TOカップ</button><button type="button" class="opt-drink" data-opt="フロート">フロート</button><div class="sticky-opt-custom"><input type="text" id="sticky-opt-input" placeholder="食材名（例：アボカド）" autocomplete="off" aria-label="食材名"><button type="button" data-opt-suffix="抜き">抜き</button><button type="button" data-opt-suffix="少なめ">少なめ</button><button type="button" data-opt-suffix="多め">多め</button></div><div class="sticky-free"><input type="text" id="sticky-free-input" placeholder="フリー入力（メニューにない商品）" autocomplete="off" aria-label="フリー入力"><button type="button" id="sticky-free-add">追加</button></div></div></div>
 <section class="card" aria-label="店内・持ち帰り">
           <div class="into" id="into">
             <button type="button" data-type="IN" aria-pressed="false">
@@ -1956,6 +1960,42 @@
         });
       })();
 
+
+      /* free input: type an item with no preset key, tap 追加 (or Enter);
+         added as one line via the same path as preset keys. Keyboard opens
+         only when the field itself is tapped; after adding, the field is
+         cleared and blurred so the keyboard closes. */
+      (function () {
+        var input = $("sticky-free-input"), btn = $("sticky-free-add");
+        if (!input || !btn) return;
+        function apply() {
+          var name = input.value.replace(/[\s　]+/g, " ").trim();
+          if (!name) return; /* empty: nothing happens */
+          insertPreset(name, false);
+          input.value = "";
+          input.blur();
+          btn.classList.add("flash");
+          setTimeout(function () { btn.classList.remove("flash"); }, 600);
+        }
+        var down = null;
+        btn.addEventListener("pointerdown", function (e) {
+          e.preventDefault();
+          down = { x: e.clientX, y: e.clientY };
+        });
+        btn.addEventListener("pointerup", function (e) {
+          if (!down) return;
+          var moved = Math.hypot(e.clientX - down.x, e.clientY - down.y);
+          down = null;
+          if (moved < 10) apply();
+        });
+        btn.addEventListener("pointercancel", function () { down = null; });
+        btn.addEventListener("click", function (e) {
+          if (e.detail === 0) apply();
+        });
+        input.addEventListener("keydown", function (e) {
+          if (e.key === "Enter") { e.preventDefault(); apply(); }
+        });
+      })();
 
       /* ---------------- presets (mis-tap guard) ---------------- */
       function insertPreset(name, wasFocused) {
