@@ -630,6 +630,32 @@
       .sound-note.needs-tap{display:block}
       body.kitchen .sync-note,body.kitchen .sound-note{display:none!important}
       body.kitchen #notes-toggle{display:none}
+
+      /* into-visibility: IN=blue / TO=orange, tinted even when unselected,
+         solid fill when selected */
+      .into button{padding:18px 8px!important;min-height:96px}
+      .into .big{font-size:40px!important;font-weight:900;letter-spacing:.06em;line-height:1.1}
+      .into .small{font-size:17px!important;font-weight:800;margin-top:4px}
+      .into button[data-type="IN"]{background:#e6f4fb!important;border:3px solid #0077c7!important;color:#005a96!important;opacity:1!important}
+      .into button[data-type="IN"] .small{color:#005a96!important}
+      .into button[data-type="TO"]{background:#fdeadd!important;border:3px solid #e65100!important;color:#bf360c!important;opacity:1!important}
+      .into button[data-type="TO"] .small{color:#bf360c!important}
+      .into button[data-type="IN"][aria-pressed="true"]{background:#0077c7!important;border-color:#005a96!important;color:#fff!important;box-shadow:0 3px 10px rgba(0,119,199,.45)}
+      .into button[data-type="TO"][aria-pressed="true"]{background:#e65100!important;border-color:#bf360c!important;color:#fff!important;box-shadow:0 3px 10px rgba(230,81,0,.45)}
+      .into button[aria-pressed="true"] .small{color:#fff!important}
+      .into.error button{outline:4px solid #c62828;outline-offset:2px}
+      /* IN/TO badges: bigger, same colours everywhere (summary/list/kitchen) */
+      .badge.in{background:#0077c7!important;color:#fff!important}
+      .badge.to{background:#e65100!important;color:#fff!important}
+      .summary-head .badge{padding:7px 20px;font-size:22px;font-weight:900;letter-spacing:.04em}
+      .order .badge{padding:7px 20px;font-size:24px;font-weight:900;letter-spacing:.04em}
+      body.kitchen .order .badge{padding:9px 26px;font-size:30px}
+      @media (min-width:768px){
+        .into .big{font-size:46px!important}
+        .into .small{font-size:19px!important}
+        .order .badge{padding:9px 26px;font-size:28px}
+        body.kitchen .order .badge{padding:11px 32px;font-size:34px}
+      }
 </style>
   </head>
   <body>
@@ -669,10 +695,10 @@
         <p class="steps" aria-hidden="true">
           <span class="on"><span class="dot">1</span> 注文内容</span>
           <span class="arrow">→</span>
-          <span><span class="dot">2</span> ポイント・支払い</span>
+          <span><span class="dot">2</span> 注文確認</span>
         </p>
 
-        <div id="menu-sticky" class="empty"><div class="sticky-main"><span class="lbl">入力中のメニュー（行タップで選択）</span><span id="menu-sticky-text">（未入力）</span></div><div class="sticky-del-col"><button type="button" id="menu-del-last">最後の1品を消す</button><button type="button" id="menu-del-selected" class="hidden">選択した行を消す</button></div><div class="sticky-quick" aria-label="サイズ・温度・個数キー"><button type="button" data-quick="M">M</button><button type="button" data-quick="L">L</button><button type="button" data-quick="ホット">ホット</button><button type="button" data-quick="アイス">アイス</button><button type="button" data-quick="×2">×2</button><button type="button" data-quick="×3">×3</button></div><button type="button" id="sticky-opt-toggle" aria-expanded="false" aria-controls="sticky-opt-panel">オプション ▾</button><div class="sticky-opt-panel hidden" id="sticky-opt-panel" aria-label="オプションキー"><button type="button" class="opt-drink" data-opt="氷抜き">氷抜き</button><button type="button" class="opt-drink" data-opt="氷なし">氷なし</button><button type="button" class="opt-drink" data-opt="氷多め">氷多め</button><button type="button" class="opt-food" data-opt="マスタード抜き">マスタード抜き</button><button type="button" class="opt-food" data-opt="マヨ抜き">マヨ抜き</button><button type="button" class="opt-food" data-opt="マヨ多め">マヨ多め</button><button type="button" class="opt-food" data-opt="ケチャップ追加">ケチャップ追加</button><button type="button" class="opt-food" data-opt="ハーフカット">ハーフカット</button><button type="button" class="opt-food" data-opt="ジャム">ジャム</button><button type="button" class="opt-other" data-opt="引換券">引換券</button><button type="button" class="opt-drink" data-opt="TOカップ">TOカップ</button><button type="button" class="opt-drink" data-opt="フロート">フロート</button><div class="sticky-opt-custom"><input type="text" id="sticky-opt-input" placeholder="食材名（例：アボカド）" autocomplete="off" aria-label="食材名"><button type="button" data-opt-suffix="抜き">抜き</button><button type="button" data-opt-suffix="少なめ">少なめ</button><button type="button" data-opt-suffix="多め">多め</button></div></div></div>
+        <div id="menu-sticky" class="empty"><div class="sticky-main"><span class="lbl">入力中のメニュー（行タップで選択）</span><span id="menu-sticky-text">（未入力）</span></div><div class="sticky-del-col"><button type="button" id="menu-del-last">最後の1品を消す</button><button type="button" id="menu-del-selected" class="hidden">選択した行を消す</button></div><div class="sticky-quick" aria-label="サイズ・温度・個数キー"><button type="button" data-quick="R">R</button><button type="button" data-quick="L">L</button><button type="button" data-quick="ホット">ホット</button><button type="button" data-quick="アイス">アイス</button><button type="button" data-quick="×2">×2</button><button type="button" data-quick="×3">×3</button></div><button type="button" id="sticky-opt-toggle" aria-expanded="false" aria-controls="sticky-opt-panel">オプション ▾</button><div class="sticky-opt-panel hidden" id="sticky-opt-panel" aria-label="オプションキー"><button type="button" class="opt-drink" data-opt="氷抜き">氷抜き</button><button type="button" class="opt-drink" data-opt="氷なし">氷なし</button><button type="button" class="opt-drink" data-opt="氷多め">氷多め</button><button type="button" class="opt-food" data-opt="マスタード抜き">マスタード抜き</button><button type="button" class="opt-food" data-opt="マヨ抜き">マヨ抜き</button><button type="button" class="opt-food" data-opt="マヨ多め">マヨ多め</button><button type="button" class="opt-food" data-opt="ケチャップ追加">ケチャップ追加</button><button type="button" class="opt-food" data-opt="ハーフカット">ハーフカット</button><button type="button" class="opt-food" data-opt="ジャム">ジャム</button><button type="button" class="opt-other" data-opt="引換券">引換券</button><button type="button" class="opt-drink" data-opt="TOカップ">TOカップ</button><button type="button" class="opt-drink" data-opt="フロート">フロート</button><div class="sticky-opt-custom"><input type="text" id="sticky-opt-input" placeholder="食材名（例：アボカド）" autocomplete="off" aria-label="食材名"><button type="button" data-opt-suffix="抜き">抜き</button><button type="button" data-opt-suffix="少なめ">少なめ</button><button type="button" data-opt-suffix="多め">多め</button></div></div></div>
 <section class="card" aria-label="店内・持ち帰り">
           <div class="into" id="into">
             <button type="button" data-type="IN" aria-pressed="false">
@@ -688,7 +714,7 @@
         <textarea id="menu" class="hidden" aria-hidden="true" tabindex="-1"></textarea>
 
         <section class="card" aria-label="ドリンクプリセット">
-          <h2>ドリンク<span class="hint">タップで1行追加。そのあとホット/アイス・M/L・個数キー</span></h2>
+          <h2>ドリンク<span class="hint">タップで1行追加。そのあとホット/アイス・R/L・個数キー</span></h2>
           <div class="preset-grid" id="preset-grid-d1"></div>
           <div class="preset-sep" aria-hidden="true">ティー・ジュースほか</div>
           <div class="preset-grid" id="preset-grid-d2"></div>
@@ -710,12 +736,12 @@
         <p class="error-msg" id="step1-error" role="alert"></p>
       </main>
 
-      <!-- ============ page 2 : point / payment ============ -->
+      <!-- ============ page 2 : confirmation ============ -->
       <main id="view-step2" class="hidden">
         <p class="steps" aria-hidden="true">
           <span><span class="dot">1</span> 注文内容</span>
           <span class="arrow">→</span>
-          <span class="on"><span class="dot">2</span> ポイント・支払い</span>
+          <span class="on"><span class="dot">2</span> 注文確認</span>
         </p>
 
         <section class="card" aria-label="注文の確認">
@@ -724,18 +750,9 @@
             <span class="badge in" id="summary-badge">IN 店内</span>
           </div>
           <p class="summary-menu" id="summary-menu"></p>
-          <p class="summary-note">ドリンク→フードの順に整理済み。直すときは「← 戻る」</p>
+          <p class="summary-note">内容を確認して「登録する」を押してください。直すときは「← 戻る」</p>
         </section>
 
-        <section class="card" aria-label="ポイントカード">
-          <h2>ポイントカード</h2>
-          <div class="choices" id="point-choices"></div>
-        </section>
-
-        <section class="card" id="pay-section" aria-label="支払方法">
-          <h2>支払方法<span class="hint">複数選択可</span></h2>
-          <div id="pay-groups"></div>
-        </section>
       </main>
 
       <!-- ============ order list ============ -->
@@ -755,13 +772,13 @@
     <!-- sticky actions -->
     <div class="action-bar" id="bar-step1">
       <div class="inner">
-        <button type="button" class="btn-primary" id="to-step2">次へ（ポイント・支払い）→</button>
+        <button type="button" class="btn-primary" id="to-step2">次へ（注文確認）→</button>
       </div>
     </div>
     <div class="action-bar hidden" id="bar-step2">
       <div class="inner">
         <button type="button" class="btn-back" id="back-step1">← 戻る</button>
-        <button type="button" class="btn-primary" id="submit-order">リストに追加して次へ</button>
+        <button type="button" class="btn-primary" id="submit-order">登録する</button>
       </div>
     </div>
     <div class="action-bar hidden" id="bar-list">
@@ -1684,9 +1701,7 @@
           b.setAttribute("aria-pressed", String(b.dataset.type === draft.type));
         });
         if (menuEl.value !== draft.menu) menuEl.value = draft.menu;
-        renderChoices($("point-choices"), POINT_OPTIONS, draft.point);
-        renderChoices($("pay-groups"), PAY_OPTIONS, draft.pays);
-        $("submit-order").textContent = editingId ? "変更を保存" : "リストに追加して次へ";
+        $("submit-order").textContent = editingId ? "変更を保存" : "登録する";
         var banner = $("edit-banner");
         if (editingId) {
           var editing = orders.find(function (o) { return o.id === editingId; });
@@ -1697,28 +1712,6 @@
         }
       }
 
-      function renderChoices(container, options, selected) {
-        container.querySelectorAll("button").forEach(function (b) {
-          b.setAttribute("aria-pressed", String(
-            Array.isArray(selected) ? selected.indexOf(b.dataset.value) >= 0
-                                   : b.dataset.value === selected));
-        });
-      }
-
-      function buildChoices(containerId, options, groupLabel, onPick) {
-        var container = $(containerId);
-        options.forEach(function (opt) {
-          var b = document.createElement("button");
-          b.type = "button";
-          b.className = "choice";
-          b.dataset.value = opt;
-          b.textContent = opt;
-          b.setAttribute("aria-label", groupLabel + "：" + opt);
-          b.setAttribute("aria-pressed", "false");
-          b.addEventListener("click", function () { playKeyBeep(); onPick(opt); renderDraft(); });
-          container.appendChild(b);
-        });
-      }
 
       $("into").querySelectorAll("button").forEach(function (b) {
         b.addEventListener("click", function () {
@@ -1761,9 +1754,10 @@
         var lines = menuEl.value.split("\n");
         if (!validSelectedLine(lines)) { clearLineSelection(); return false; }
         var line = lines[selectedLineIndex].trim();
-        if (word === "M" || word === "L") {
-          line = line.replace(/(^|[\s・])(XL|[SML])(?=[\s・]|$)/g, "$1")
-                     .replace(/([ぁ-んァ-ヶ一-龠])(XL|[SML])$/, "$1");
+        if (word === "R" || word === "M" || word === "L") {
+          if (word === "M") word = "R"; /* legacy M key/data reads as R */
+          line = line.replace(/(^|[\s・])(XL|[SRML])(?=[\s・]|$)/g, "$1")
+                     .replace(/([ぁ-んァ-ヶ一-龠])(XL|[SRML])$/, "$1");
         } else if (word === "ホット" || word === "アイス") {
           line = line.replace(/(^|[\s・])(ホット|アイス)(?=[\s・]|$)/g, "$1");
         } else if (/^×\d+$/.test(word)) {
@@ -1790,7 +1784,7 @@
         return true;
       }
 
-      /* quick keys: append M / L / ホット / アイス to the current line */
+      /* quick keys: append R / L / ホット / アイス to the current line */
       function insertQuick(word, fromSticky) {
         playKeyBeep();
         if (document.activeElement === menuEl) menuEl.blur();
@@ -1962,33 +1956,6 @@
         });
       })();
 
-      buildChoices("point-choices", POINT_OPTIONS, "ポイントカード", function (opt) {
-        draft.point = opt;
-      });
-      /* 支払方法: one labelled choice grid per category */
-      PAY_GROUPS.forEach(function (group, gi) {
-        var label = document.createElement("div");
-        label.className = "pay-group-label";
-        label.textContent = group[0];
-        $("pay-groups").appendChild(label);
-        var grid = document.createElement("div");
-        grid.className = "choices" +
-          (group[1].length === 1 ? " cols-1" : group[1].length % 2 === 0 ? " cols-2" : "");
-        grid.id = "pay-choices-" + gi;
-        $("pay-groups").appendChild(grid);
-        buildChoices(grid.id, group[1], "支払方法", function (opt) {
-          var i = draft.pays.indexOf(opt);
-          if (i >= 0) {
-            draft.pays.splice(i, 1);
-          } else {
-            draft.pays.push(opt);
-            draft.pays.sort(function (a, b) {
-              return PAY_OPTIONS.indexOf(a) - PAY_OPTIONS.indexOf(b);
-            });
-          }
-          $("pay-section").classList.remove("error");
-        });
-      });
 
       /* ---------------- presets (mis-tap guard) ---------------- */
       function insertPreset(name, wasFocused) {
@@ -2005,7 +1972,7 @@
         var after = value.slice(end);
         var insert = name;
         var lastLine = before.replace(/\n+$/, "").split("\n").pop() || "";
-        if (/^(ホット|アイス|[SML])(\s+(ホット|アイス|[SML]))*$/.test(lastLine.trim()) && lastLine.trim()) {
+        if (/^(ホット|アイス|[SRML])(\s+(ホット|アイス|[SRML]))*$/.test(lastLine.trim()) && lastLine.trim()) {
           insert = " " + insert;
         } else if (before && !before.endsWith("\n")) insert = "\n" + insert;
         insert += "\n";
@@ -2064,7 +2031,7 @@
       }
       /* ---- organize messy menu text: drinks first, then food ----
          Each drink line becomes ホット/アイス 商品名 サイズ ×個数.
-         ブレンド/アメリカン/エスプレッソ are hot only, so no ホット is written; アメリカン/エスプレッソ are M only, so no size is written. */
+         ブレンド/アメリカン/エスプレッソ are hot only, so no ホット is written; アメリカン/エスプレッソ are R only, so no size is written. */
       var FOOD_WORDS = ["サンド", "ドッグ", "トースト", "ケーキ", "タルト", "クレープ",
         "カルツォーネ", "ジャーマン", "レタス", "ツナ", "ローストビーフ", "大豆",
         "フレンチ", "モンブラン", "ドバイチョコ", "プリン", "クッキー", "マフィン",
@@ -2091,7 +2058,7 @@
       OPTION_WORDS.sort(function (a, b) { return b.length - a.length; });
       function organizeLine(raw) {
         var s = raw.trim()
-          .replace(/[０-９ＳＭＬｓｍｌ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+          .replace(/[０-９ＳＭＬＲｓｍｌｒ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
           .replace(/　/g, " ");
         if (!s) return null;
         [["ぶれんど","ブレンド"],["あめりかん","アメリカン"],["えすぷれっそ","エスプレッソ"],
@@ -2158,14 +2125,15 @@
         }
         var size = null;
         for (var sg = 0; sg < 4; sg++) {
-          if ((m = s.match(/(^|\s)(XL|xl|[SMLsml])(\s|$)/))) {
+          if ((m = s.match(/(^|\s)(XL|xl|[SRMLsrml])(\s|$)/))) {
             size = m[2].toUpperCase(); s = (s.slice(0, m.index) + " " + s.slice(m.index + m[0].length)).trim();
-          } else if ((m = s.match(/^(XL|xl|[SMLsml])(?=[ぁ-んァ-ヶ一-龠])/))) {
+          } else if ((m = s.match(/^(XL|xl|[SRMLsrml])(?=[ぁ-んァ-ヶ一-龠])/))) {
             size = m[1].toUpperCase(); s = s.slice(m[1].length).trim();
-          } else if ((m = s.match(/([ぁ-んァ-ヶ一-龠])(XL|xl|[SMLsml])$/))) {
+          } else if ((m = s.match(/([ぁ-んァ-ヶ一-龠])(XL|xl|[SRMLsrml])$/))) {
             size = m[2].toUpperCase(); s = s.slice(0, s.length - m[2].length).trim();
           } else break;
         }
+        if (size === "M") size = "R"; /* store notation is R/L; legacy M reads as R */
         var name = s.replace(/\s+/g, "");
         var ABBREV = {"沖縄黒糖ラテ": "黒糖ラテ", "りんご香るロイヤルミルクティー": "りんごロイヤル",
           "温州みかんジュース": "みかんジュース", "国産りんごジュース": "りんごジュース",
@@ -2216,7 +2184,7 @@
         }
         var rawLines = text.split("\n");
         for (var li = 0; li < rawLines.length - 1; li++) {
-          if (/^(ホット|アイス)$/.test(rawLines[li].trim()) && rawLines[li + 1].trim()) {
+          if (/^(ホット|アイス|[SRML])(\s+(ホット|アイス|[SRML]))*$/.test(rawLines[li].trim()) && rawLines[li + 1].trim()) {
             rawLines[li + 1] = rawLines[li].trim() + " " + rawLines[li + 1].trim();
             rawLines[li] = "";
           }
@@ -2293,17 +2261,17 @@
             /サンド|ドッグ|トースト|ケーキ|タルト|クレープ|カルツォーネ|モンブラン|プリン/.test(compact) ||
             /^(コーン|カップ)/.test(compact);
           if (!isDrink || isFood) return;
-          /* ティーはホット・Mのみ（温度もサイズも固定）、アイスティーは
-             温度固定でサイズはM/Lあり。ロイヤルミルクティー等まで
+          /* ティーはホット・Rのみ（温度もサイズも固定）、アイスティーは
+             温度固定でサイズはR/Lあり。ロイヤルミルクティー等まで
              対象外にしないよう、名前末尾のティーだけを見る */
-          var plainTea = /(^|[SML])(ホット)?ティー$/.test(compact);
-          var icedTea = /(^|[SML])アイスティー$/.test(compact);
+          var plainTea = /(^|[SRML])(ホット)?ティー$/.test(compact);
+          var icedTea = /(^|[SRML])アイスティー$/.test(compact);
           var fixedTemp = plainTea || icedTea ||
             /ブレンド|アメリカン|エスプレッソ|ジュース|タピオカ|シェイク|フロート/.test(compact);
           var fixedSize = plainTea ||
             /アメリカン|エスプレッソ|タピオカ|プレミアムアイス(カフェ)?ラテ|シェイク|フロート/.test(compact);
           var hasTemp = /ホット|アイス/.test(compact);
-          var hasSize = /(^|[\s・])[SML]([\s・]|$)/.test(name) || /^[SML]・/.test(name) || / [SML]$/.test(name);
+          var hasSize = /(^|[\s・])[SRML]([\s・]|$)/.test(name) || /^[SRML]・/.test(name) || / [SRML]$/.test(name);
           var lack = [];
           if (!fixedTemp && !hasTemp) lack.push("温度");
           if (!fixedSize && !hasSize) lack.push("サイズ");
@@ -2367,17 +2335,12 @@
 
       /* ---------------- submit / edit ---------------- */
       $("submit-order").addEventListener("click", function () {
-        if (!draft.pays.length) {
-          $("pay-section").classList.add("error");
-          $("pay-section").scrollIntoView({ behavior: "smooth", block: "center" });
-          toast("支払方法を選んでください");
-          return;
-        }
         var data = {
           type: draft.type,
           menu: draft.menu.trim(),
-          point: draft.point,
-          pays: draft.pays.slice()
+          /* point/payment abolished; kept empty for payload compat */
+          point: "なし",
+          pays: []
         };
         if (editingId) {
           var target = orders.find(function (o) { return o.id === editingId; });
@@ -2419,8 +2382,7 @@
       function startEdit(order) {
         editingId = order.id;
         draft = {
-          type: order.type, menu: order.menu, point: order.point,
-          pays: (order.pays || []).slice()
+          type: order.type, menu: order.menu, point: "なし", pays: []
         };
         $("into").classList.remove("error");
         menuEl.classList.remove("error");
@@ -2493,7 +2455,7 @@
           num.textContent = "#" + o.number;
           var badge = document.createElement("span");
           badge.className = "badge " + (o.type === "IN" ? "in" : "to");
-          badge.textContent = o.type;
+          badge.textContent = o.type === "IN" ? "IN 店内" : "TO 持ち帰り";
           head.appendChild(num);
           head.appendChild(badge);
           if (o.printed) {
@@ -2512,25 +2474,6 @@
           if (o.menu.indexOf("【") >= 0) card.classList.add("has-opt");
           card.appendChild(menu);
 
-          var meta = document.createElement("p");
-          meta.className = "order-meta";
-          [["ポイント", o.point], ["支払", (o.pays && o.pays.length ? o.pays.join("＋") : "未選択")]].forEach(function (pair, i) {
-            if (i > 0) {
-              var sep = document.createElement("span");
-              sep.className = "sep";
-              sep.textContent = "／";
-              meta.appendChild(sep);
-            }
-            var item = document.createElement("span");
-            item.className = "pair";
-            var label = document.createElement("span");
-            label.className = "label";
-            label.textContent = pair[0] + "：";
-            item.appendChild(label);
-            item.appendChild(document.createTextNode(pair[1]));
-            meta.appendChild(item);
-          });
-          card.appendChild(meta);
 
           var actions = document.createElement("div");
           actions.className = "order-actions";
