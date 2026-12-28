@@ -384,6 +384,11 @@
           50% { background: var(--accent-soft); }
         }
       }
+      /* karadenpyo-big: empty slip shows only number + 先聞き未実施, big */
+      .order.kara .order-num { font-size: 56px; }
+      .order.kara .order-menu { font-size: 44px; font-weight: 800; line-height: 1.3; }
+      body.kitchen .order.kara .order-num { font-size: 64px; }
+      body.kitchen .order.kara .order-menu { font-size: 52px; }
       .order-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; flex-wrap: wrap; }
       .order-num { font-size: 34px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
       .order .badge { padding: 4px 14px; font-size: 18px; }
@@ -2667,7 +2672,7 @@
         container.textContent = "";
         orders.forEach(function (o) {
           var card = document.createElement("article");
-          card.className = "order" + (flashIds[o.id] ? " new-arrival" : "") + (o.printed ? " printed" : "")
+          card.className = "order" + (o.menu === "先聞き未実施" && o.type !== "IN" && o.type !== "TO" ? " kara" : "") + (flashIds[o.id] ? " new-arrival" : "") + (o.printed ? " printed" : "")
             + (!o.printed && kitchenMadeIds[o.id] ? " kitchen-made" : "");
           attachKitchenLongPress(card, o);
 
