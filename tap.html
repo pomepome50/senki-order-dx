@@ -495,7 +495,7 @@
         content: "";
         position: absolute; inset: 0; z-index: 3;
         border-radius: inherit; pointer-events: none;
-        background: linear-gradient(to top right,
+        background: linear-gradient(to top left,
           transparent calc(50% - 3px),
           rgba(198, 40, 40, 0.75) calc(50% - 3px),
           rgba(198, 40, 40, 0.75) calc(50% + 3px),
@@ -1769,14 +1769,15 @@
             JSON.stringify(Object.keys(kitchenMadeIds)));
         } catch (e) { /* storage unavailable */ }
       }
-      /* Drop marks for orders that no longer exist. Only after the
-         initial sync load, so a reload does not wipe marks before the
-         orders arrive. */
+      /* Drop marks for orders that no longer exist or have been
+         printed (cashier ✓完了, possibly on another device and synced
+         in). Only after the initial sync load, so a reload does not
+         wipe marks before the orders arrive. */
       function pruneKitchenMade() {
         loadKitchenMade();
         if (!initialLoaded) return;
         var alive = {};
-        orders.forEach(function (o) { alive[o.id] = true; });
+        orders.forEach(function (o) { if (!o.printed) alive[o.id] = true; });
         var changed = false;
         Object.keys(kitchenMadeIds).forEach(function (id) {
           if (!alive[id]) { delete kitchenMadeIds[id]; changed = true; }
@@ -1795,7 +1796,7 @@
           card.classList.remove("kitchen-pressing");
         }
         card.addEventListener("pointerdown", function (e) {
-          if (!kitchenMode) return;
+          if (!kitchenMode || order.printed) return;
           if (e.pointerType === "mouse" && e.button !== 0) return;
           if (e.target.closest && e.target.closest("button")) return;
           cancel();
@@ -2643,7 +2644,7 @@
         orders.forEach(function (o) {
           var card = document.createElement("article");
           card.className = "order" + (flashIds[o.id] ? " new-arrival" : "") + (o.printed ? " printed" : "")
-            + (kitchenMadeIds[o.id] ? " kitchen-made" : "");
+            + (!o.printed && kitchenMadeIds[o.id] ? " kitchen-made" : "");
           attachKitchenLongPress(card, o);
 
           var head = document.createElement("div");
