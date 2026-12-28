@@ -407,6 +407,7 @@
       .order-meta .label { color: var(--ink-2); }
       .order-meta .sep { color: var(--ink-2); margin: 0 6px; }
       .order-actions { display: grid; grid-template-columns: 1fr 1fr 1.7fr; gap: 10px; }
+      .order-actions.printed-actions { grid-template-columns: 1fr 1.7fr; }
       .order-actions button {
         padding: 14px 6px; min-height: 58px;
         font-size: 17px; font-weight: 700;
@@ -1236,7 +1237,8 @@
                 var i = PAY_OPTIONS.indexOf(p);
                 return i >= 0 ? mask | (1 << i) : mask;
               }, 0),
-              o.printed ? (o.dupWarn ? 2 : 1) : 0
+              o.printed ? (o.dupWarn ? 2 : 1) : 0,
+              Math.max(0, Math.floor(Number(o.printedRev)) || 0)
             ];
           }),
           del: deletedIds.slice(-100)
@@ -1277,7 +1279,8 @@
             point: point,
             pays: pays,
             printed: payload.v >= 4 && row[6] >= 1,
-            dupWarn: payload.v >= 4 && row[6] === 2
+            dupWarn: payload.v >= 4 && row[6] === 2,
+            printedRev: payload.v >= 4 ? Math.max(0, Math.floor(Number(row[7])) || 0) : 0
           });
         }
         var del = Array.isArray(payload.del)
@@ -1294,10 +1297,12 @@
 
       /* ---- merge core (pure; unit-tested in Node) ----
          Union by id so simultaneous edits on two devices do not erase
-         each other. Same id: remote fields win, printed is OR so a
-         completed slip never comes back. Tombstones (del) remove ids
-         on every device. No wall-clock comparison: a device with a
-         skewed clock still syncs. */
+         each other. Same id: remote fields win, except printed,
+         which follows the newer printedRev (timestamp of the last
+         ✓完了 / 戻す) so un-printing is not undone by a peer still
+         holding printed=true. Equal revs (legacy payloads, rev 0)
+         keep the old OR behaviour. Tombstones (del) remove ids
+         on every device. */
       /* merge-core:start */
       function mergeStates(local, remote) {
         var tomb = [];
@@ -1316,12 +1321,20 @@
           if (tombSet[o.id] || seen[o.id]) return;
           seen[o.id] = true;
           var mine = localById[o.id];
-          if (mine && mine.printed && !o.printed) {
-            merged.push(Object.assign({}, o, { printed: true, dupWarn: !!(mine.dupWarn || o.dupWarn) }));
-          } else if (mine && o.printed && mine.dupWarn && !o.dupWarn) {
-            merged.push(Object.assign({}, o, { dupWarn: true }));
+          var mRev = mine ? Math.max(0, Math.floor(Number(mine.printedRev)) || 0) : 0;
+          var rRev = Math.max(0, Math.floor(Number(o.printedRev)) || 0);
+          if (mine && mRev > rRev) {
+            merged.push(Object.assign({}, o, {
+              printed: !!mine.printed,
+              dupWarn: !!mine.printed && !!mine.dupWarn,
+              printedRev: mRev
+            }));
+          } else if (mine && mRev === rRev && mine.printed && !o.printed) {
+            merged.push(Object.assign({}, o, { printed: true, dupWarn: !!(mine.dupWarn || o.dupWarn), printedRev: rRev }));
+          } else if (mine && mRev === rRev && o.printed && mine.dupWarn && !o.dupWarn) {
+            merged.push(Object.assign({}, o, { dupWarn: true, printedRev: rRev }));
           } else {
-            merged.push(o);
+            merged.push(Object.assign({}, o, { printedRev: rRev }));
           }
         });
         (local.orders || []).forEach(function (o) {
@@ -1359,7 +1372,8 @@
           state.del || [],
           (state.orders || []).map(function (o) {
             return [o.id, o.number, o.type, o.menu, o.point,
-              (o.pays || []).join("+"), o.printed ? (o.dupWarn ? 2 : 1) : 0];
+              (o.pays || []).join("+"), o.printed ? (o.dupWarn ? 2 : 1) : 0,
+              Math.max(0, Math.floor(Number(o.printedRev)) || 0)];
           })
         ]);
       }
@@ -1419,7 +1433,14 @@
           return (state.del || []).indexOf(id) < 0;
         });
         var epochLost = resetEpoch > (state.epoch || 0);
-        if (resurrected || missingTomb || epochLost) publish();
+        var echoById = {};
+        (state.orders || []).forEach(function (o) { echoById[o.id] = o; });
+        var printedRevLost = orders.some(function (o) {
+          var e = echoById[o.id];
+          return e && (Math.max(0, Math.floor(Number(o.printedRev)) || 0) >
+            Math.max(0, Math.floor(Number(e.printedRev)) || 0));
+        });
+        if (resurrected || missingTomb || epochLost || printedRevLost) publish();
       }
 
       /* silent=true for the initial load (and room join), so orders that
@@ -2538,7 +2559,7 @@
 
 
           var actions = document.createElement("div");
-          actions.className = "order-actions";
+          actions.className = "order-actions" + (o.printed ? " printed-actions" : "");
           var editBtn = document.createElement("button");
           editBtn.type = "button";
           editBtn.textContent = "編集";
@@ -2551,11 +2572,12 @@
           var doneBtn = document.createElement("button");
           doneBtn.type = "button";
           doneBtn.className = "btn-done";
-          doneBtn.textContent = o.printed ? "伝票出力済を戻す" : "✓ 完了";
+          doneBtn.textContent = o.printed ? "戻す" : "✓ 完了";
           doneBtn.addEventListener("click", function () {
             if (o.printed) {
               o.printed = false;
               o.dupWarn = false;
+              o.printedRev = Math.max(Date.now(), (Math.floor(Number(o.printedRev)) || 0) + 1);
               renderList();
               publish();
               toast("#" + o.number + " の伝票出力済を戻しました");
@@ -2570,13 +2592,14 @@
             orders = orders.filter(function (x) { return !x.printed || x.id === o.id; });
             o.printed = true;
             o.dupWarn = dup;
+            o.printedRev = Math.max(Date.now(), (Math.floor(Number(o.printedRev)) || 0) + 1);
             renderList();
             publish();
             toast(dup
               ? "⚠ #" + o.number + " は直前の伝票出力済と内容が同じです（重複かも）"
               : "#" + o.number + " を伝票出力済にしました");
           });
-          actions.appendChild(editBtn);
+          if (!o.printed) actions.appendChild(editBtn);
           actions.appendChild(delBtn);
           actions.appendChild(doneBtn);
           card.appendChild(actions);
