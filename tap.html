@@ -722,6 +722,7 @@
       /* auto-demo: caption bar + tap ring (only shown with ?demo=1) */
       #demo-caption{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:9998;max-width:92vw;background:rgba(35,34,31,.92);color:#fff;font-size:17px;font-weight:800;line-height:1.45;text-align:center;padding:12px 18px;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.28);cursor:pointer}
       #demo-caption small{display:block;font-size:12px;font-weight:600;opacity:.75;margin-top:2px}
+      #demo-caption .demo-position{display:inline-block;background:#0077c7;color:#fff;border-radius:999px;padding:2px 12px;margin-bottom:6px;font-size:14px;font-weight:900;letter-spacing:.06em}
       .demo-tap-ring{position:fixed;z-index:9999;width:58px;height:58px;margin:-29px 0 0 -29px;border:4px solid #0077c7;border-radius:50%;background:rgba(0,119,199,.18);pointer-events:none;animation:demo-ring .7s ease-out forwards}
       @keyframes demo-ring{0%{transform:scale(.45);opacity:1}100%{transform:scale(1.25);opacity:0}}
 </style>
@@ -3014,9 +3015,11 @@
         setInterval(function(){ renderSticky(false); },250);
       })();
 
-      /* auto-demo driver: with ?demo=1 the whole flow plays itself,
-         slowly, with captions and a tap ring. Real taps stop it
-         (the first tap only unlocks audio, which browsers require). */
+      /* auto-demo driver: with ?demo=1 every position's flow plays
+         itself, slowly, with position captions and a tap ring. Real
+         taps stop it (the first tap only unlocks audio, which
+         browsers require). Drink and food are separate demo orders
+         because the kitchen-made slash is per order card. */
       (function () {
         if (!autoDemoMode) return;
         var captionEl = document.createElement("div");
@@ -3027,12 +3030,21 @@
         var token = 0;
         var audioUnlockedOnce = false;
 
-        function setCaption(text) {
+        function setCaption(position, text) {
+          if (text === undefined) { text = position; position = ""; }
           captionEl.innerHTML = "";
+          if (position) {
+            var label = document.createElement("span");
+            label.className = "demo-position";
+            label.textContent = position;
+            captionEl.appendChild(label);
+            captionEl.appendChild(document.createElement("br"));
+          }
           captionEl.appendChild(document.createTextNode(text));
           var small = document.createElement("small");
           small.textContent = running ? "自動デモ中｜タップで停止" : "字幕をタップで再開";
           captionEl.appendChild(small);
+          document.body.dataset.demoPosition = position;
           document.body.dataset.demoCaption = text;
         }
         function sleep(ms, my) {
@@ -3094,6 +3106,39 @@
           });
           return found;
         }
+        function orderCard(number) {
+          var found = null;
+          document.querySelectorAll("#orders .order").forEach(function (card) {
+            var num = card.querySelector(".order-num");
+            if (num && num.textContent === "#" + number) found = card;
+          });
+          return found;
+        }
+        function menuLine(card, className, textPart) {
+          if (!card) return null;
+          var found = null;
+          card.querySelectorAll(".menu-line").forEach(function (line) {
+            if (className && !line.classList.contains(className)) return;
+            if (textPart && line.textContent.indexOf(textPart) < 0) return;
+            if (!found) found = line;
+          });
+          return found;
+        }
+        async function longPress(el, my) {
+          if (!el) return false;
+          var c = ring(el);
+          pointer(el, "pointerdown", c);
+          var ok = await sleep(950, my);
+          pointer(el, "pointerup", c);
+          if (!ok) return false;
+          return sleep(350, my);
+        }
+        async function setKitchen(on, my) {
+          if (kitchenMode === on) return sleep(250, my);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          if (!await sleep(850, my)) return false;
+          return tapClick($("kitchen-toggle"), my);
+        }
         function resetDemo() {
           orders = [];
           nextNumber = 1;
@@ -3118,85 +3163,152 @@
         async function run(my) {
           while (running && my === token) {
             resetDemo();
-            setCaption("先聞き担当が、並んでいるお客様の注文を聞き取ります");
-            if (!await sleep(1900, my)) return;
+
+            /* ---- 先聞き担当: drink order ---- */
+            setCaption("先聞き担当", "並んでいるお客様の注文を聞き取ります");
+            if (!await sleep(2100, my)) return;
             var inBtn = document.querySelector('#into button[data-type="IN"]');
             await scrollToEl(inBtn, my);
-            setCaption("店内（IN）を選びます");
+            setCaption("先聞き担当", "店内（IN）を選びます");
             await tapClick(inBtn, my);
             if (!await sleep(1200, my)) return;
             var latte = presetBtn("カフェラテ");
-            setCaption("スクロールして、ドリンクをタップで入力します");
+            setCaption("先聞き担当", "スクロールして、ドリンクをタップで入力します");
             await scrollToEl(latte, my);
             await tapPointer(latte, my);
             if (!await sleep(1200, my)) return;
-            setCaption("温度とサイズを指定します");
+            setCaption("先聞き担当", "温度とサイズを指定します");
             await tapPointer(document.querySelector('[data-quick="アイス"]'), my);
             if (!await sleep(900, my)) return;
             await tapPointer(document.querySelector('[data-quick="L"]'), my);
             if (!await sleep(1200, my)) return;
-            setCaption("オプションを開きます");
+            setCaption("先聞き担当", "オプションを開きます");
             await tapPointer($("sticky-opt-toggle"), my);
             if (!await sleep(1100, my)) return;
-            setCaption("氷抜きなどのオプションも付けられます");
+            setCaption("先聞き担当", "氷抜きなどのオプションも付けられます");
             await tapPointer(document.querySelector('[data-opt="氷抜き"]'), my);
-            if (!await sleep(1300, my)) return;
+            if (!await sleep(1400, my)) return;
+            setCaption("先聞き担当", "オプションを閉じます");
+            await tapPointer($("sticky-opt-toggle"), my);
+            if (!await sleep(1100, my)) return;
+            setCaption("先聞き担当", "入力できたら、次へ進みます");
+            await tapClick($("to-step2"), my);
+            if (!await sleep(1000, my)) return;
+            setCaption("先聞き担当", "内容を確認してから登録します");
+            if (!await sleep(1900, my)) return;
+            await tapClick($("submit-order"), my);
+            setCaption("先聞き担当", "登録すると、全端末にすぐ共有されます");
+            if (!await sleep(1900, my)) return;
+
+            /* ---- 先聞き担当: food + cake order ---- */
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            if (!await sleep(900, my)) return;
+            var toBtn = document.querySelector('#into button[data-type="TO"]');
+            setCaption("先聞き担当", "次のお客様は、持ち帰り（TO）です");
+            await scrollToEl(toBtn, my);
+            await tapClick(toBtn, my);
+            if (!await sleep(1200, my)) return;
             var sandwich = presetBtn("Aサンド");
-            setCaption("フードもタップで追加します");
+            setCaption("先聞き担当", "スクロールして、フードをタップで入力します");
             await scrollToEl(sandwich, my);
             await tapPointer(sandwich, my);
-            if (!await sleep(1300, my)) return;
-            setCaption("入力できたら、次へ進みます");
-            await tapClick($("to-step2"), my);
-            if (!await sleep(900, my)) return;
-            setCaption("内容を確認してから登録します");
-            if (!await sleep(1700, my)) return;
-            await tapClick($("submit-order"), my);
-            setCaption("登録すると、全端末にすぐ共有されます");
-            if (!await sleep(1700, my)) return;
-            await tapClick($("tab-list"), my);
-            setCaption("注文リストに表示されます");
-            if (!await sleep(1700, my)) return;
-            window.scrollTo({ top: 0, behavior: "smooth" });
-            if (!await sleep(900, my)) return;
-            setCaption("キッチン表示では、ブザー音で新しい注文を知らせます");
-            await tapClick($("kitchen-toggle"), my);
-            if (soundOn) { try { playBuzzer(true); } catch (e) {} }
-            if (!await sleep(2400, my)) return;
-            var card = document.querySelector("#orders .order");
-            setCaption("作り終えたら、注文を長押しして斜線を引きます（作った印）");
-            await scrollToEl(card, my);
-            if (card) {
-              var c = ring(card);
-              pointer(card, "pointerdown", c);
-              if (!await sleep(950, my)) return;
-              pointer(card, "pointerup", c);
-            }
-            if (!await sleep(1900, my)) return;
-            window.scrollTo({ top: 0, behavior: "smooth" });
-            if (!await sleep(900, my)) return;
-            setCaption("キャッシャーは、紙の伝票と照合します");
-            await tapClick($("kitchen-toggle"), my);
-            if (!await sleep(1100, my)) return;
-            var doneBtn = document.querySelector("#orders .order .btn-done");
-            await scrollToEl(doneBtn, my);
-            setCaption("✓完了を押すと、出力済になります");
-            await tapClick(doneBtn, my);
-            if (!await sleep(2000, my)) return;
-            await tapClick($("new-order"), my);
-            setCaption("先聞きできないときは、空伝票キーを使います");
-            if (!await sleep(1300, my)) return;
-            await scrollToEl($("kara-btn"), my);
-            setCaption("押すだけで、確認なしにすぐ登録されます");
-            await tapClick($("kara-btn"), my);
+            if (!await sleep(1200, my)) return;
+            setCaption("先聞き担当", "フードのオプションも付けられます");
+            await tapPointer(document.querySelector('[data-opt="ハーフカット"]'), my);
             if (!await sleep(1400, my)) return;
+            setCaption("先聞き担当", "オプションを閉じます");
+            await tapPointer($("sticky-opt-toggle"), my);
+            if (!await sleep(1100, my)) return;
+            var cake = presetBtn("ミルクレープ");
+            setCaption("先聞き担当", "ケーキもタップで追加します");
+            await scrollToEl(cake, my);
+            await tapPointer(cake, my);
+            if (!await sleep(1400, my)) return;
+            setCaption("先聞き担当", "入力できたら、次へ進みます");
+            await tapClick($("to-step2"), my);
+            if (!await sleep(1000, my)) return;
+            setCaption("先聞き担当", "内容を確認してから登録します");
+            if (!await sleep(1900, my)) return;
+            await tapClick($("submit-order"), my);
+            setCaption("先聞き担当", "2件とも、全端末に共有されました");
+            if (!await sleep(1900, my)) return;
+
+            /* ---- ドリンク担当 ---- */
+            setCaption("ドリンク担当", "キッチン表示では、ブザー音で新しい注文を知らせます");
+            if (!await setKitchen(true, my)) return;
+            if (soundOn) { try { playBuzzer(true); } catch (e) {} }
+            if (!await sleep(2600, my)) return;
+            var drinkCard = orderCard(1);
+            var drinkLine = menuLine(drinkCard, "", "ラテ");
+            setCaption("ドリンク担当", "#1のドリンク行を確認します");
+            await scrollToEl(drinkCard, my);
+            if (drinkLine) ring(drinkLine);
+            if (!await sleep(2200, my)) return;
+            setCaption("ドリンク担当", "作り終えたら、注文を長押しして斜線を引きます（作った印）");
+            if (!await longPress(drinkCard, my)) return;
+            if (!await sleep(2100, my)) return;
+
+            /* ---- フード担当 ---- */
+            var foodCard = orderCard(2);
+            var foodLine = menuLine(foodCard, "cat-food", "Aサンド");
+            setCaption("フード担当", "#2のフード行を確認します");
+            await scrollToEl(foodCard, my);
+            if (foodLine) ring(foodLine);
+            if (!await sleep(2200, my)) return;
+            var cakeLine = menuLine(foodCard, "cat-cake", "ミルクレープ");
+            setCaption("フード担当", "ケーキは、取れる人が取ります");
+            if (cakeLine) ring(cakeLine);
+            if (!await sleep(2200, my)) return;
+            setCaption("フード担当", "作り終えたら、注文を長押しして斜線を引きます（作った印）");
+            if (!await longPress(foodCard, my)) return;
+            if (!await sleep(2100, my)) return;
+
+            /* ---- キャッシャー担当 ---- */
+            setCaption("キャッシャー担当", "注文リストで、紙の伝票と照合します");
+            if (!await setKitchen(false, my)) return;
+            if (!await sleep(1300, my)) return;
+            var cashCard = orderCard(1);
+            await scrollToEl(cashCard, my);
+            if (cashCard) ring(cashCard);
+            if (!await sleep(2000, my)) return;
+            var doneBtn = cashCard ? cashCard.querySelector(".btn-done") : null;
+            setCaption("キャッシャー担当", "✓完了を押すと、出力済になります");
+            await scrollToEl(doneBtn, my);
+            await tapClick(doneBtn, my);
+            if (!await sleep(2200, my)) return;
+            cashCard = orderCard(1);
+            var undoBtn = cashCard ? cashCard.querySelector(".btn-done") : null;
+            setCaption("キャッシャー担当", "間違えたら、「戻す」で出力済を取り消せます");
+            await scrollToEl(undoBtn, my);
+            await tapClick(undoBtn, my);
+            if (!await sleep(2200, my)) return;
+            cashCard = orderCard(1);
+            doneBtn = cashCard ? cashCard.querySelector(".btn-done") : null;
+            setCaption("キャッシャー担当", "照合できたら、もう一度✓完了を押します");
+            await scrollToEl(doneBtn, my);
+            await tapClick(doneBtn, my);
+            if (!await sleep(2200, my)) return;
+
+            /* ---- 先聞き担当: empty slip ---- */
+            await tapClick($("new-order"), my);
+            setCaption("先聞き担当", "先聞きできないときは、空伝票キーを使います");
+            if (!await sleep(1600, my)) return;
+            await scrollToEl($("kara-btn"), my);
+            setCaption("先聞き担当", "押すだけで、IN/TOも確認もなしにすぐ登録されます");
+            await tapClick($("kara-btn"), my);
+            if (!await sleep(1700, my)) return;
+
+            /* ---- キャッシャー担当: empty slip check ---- */
+            setCaption("キャッシャー担当", "注文リストで、先聞き未実施を確認します");
             await tapClick($("tab-list"), my);
+            if (!await sleep(1200, my)) return;
             var kara = document.querySelector("#orders .order.kara");
             await scrollToEl(kara, my);
-            setCaption("番号と「先聞き未実施」が大きく表示され、順番が混ざりません");
-            if (!await sleep(2800, my)) return;
-            setCaption("デモはここまでです。最初に戻って繰り返します");
-            if (!await sleep(2000, my)) return;
+            if (kara) ring(kara);
+            setCaption("キャッシャー担当", "番号と「先聞き未実施」が大きく表示され、順番が混ざりません");
+            if (!await sleep(3000, my)) return;
+            setCaption("全ポジション", "デモはここまでです。最初に戻って繰り返します");
+            if (!await sleep(2200, my)) return;
           }
         }
         function start() {
