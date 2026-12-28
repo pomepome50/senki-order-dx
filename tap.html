@@ -478,6 +478,33 @@
       body.kitchen .tabs, body.kitchen #bar-list, body.kitchen .list-head,
       body.kitchen .order-actions, body.kitchen .order-meta { display: none; }
       body.kitchen .order-menu { margin-bottom: 0; }
+      /* kitchen-only "made" mark: long-press a card to toggle a red
+         diagonal slash. Stored on this device only, never synced,
+         and scoped to body.kitchen so other displays never show it. */
+      body.kitchen .order {
+        -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+        touch-action: pan-y;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+      }
+      body.kitchen .order.kitchen-pressing {
+        transform: scale(0.99);
+        box-shadow: 0 0 0 3px rgba(198, 40, 40, 0.45);
+      }
+      body.kitchen .order.kitchen-made { position: relative; overflow: hidden; }
+      body.kitchen .order.kitchen-made::before {
+        content: "";
+        position: absolute; inset: 0; z-index: 3;
+        border-radius: inherit; pointer-events: none;
+        background: linear-gradient(to top right,
+          transparent calc(50% - 3px),
+          rgba(198, 40, 40, 0.75) calc(50% - 3px),
+          rgba(198, 40, 40, 0.75) calc(50% + 3px),
+          transparent calc(50% + 3px));
+      }
+      @media (prefers-reduced-motion: reduce) {
+        body.kitchen .order { transition: none; }
+        body.kitchen .order.kitchen-pressing { transform: none; }
+      }
       .menu-line { display: block; padding: 1px 0; }
       /* category colours so each position can spot its items at a glance;
          drinks stay plain */
@@ -1719,6 +1746,91 @@
       });
       renderKitchenToggle();
 
+      /* Kitchen-only "made" marks (red diagonal slash), toggled by
+         long-pressing an order card in kitchen display. Kept in this
+         device's localStorage by order id, per room; never synced, so
+         the cashier and other devices never see them. */
+      var kitchenMadeRoom = null;
+      var kitchenMadeIds = {};
+      function loadKitchenMade() {
+        if (kitchenMadeRoom === room) return;
+        kitchenMadeRoom = room;
+        kitchenMadeIds = {};
+        try {
+          var raw = JSON.parse(window.localStorage.getItem("senki-kitchen-made-" + room) || "[]");
+          if (Array.isArray(raw)) {
+            raw.forEach(function (id) { if (typeof id === "string" && id) kitchenMadeIds[id] = true; });
+          }
+        } catch (e) { /* storage unavailable / corrupt: start fresh */ }
+      }
+      function saveKitchenMade() {
+        try {
+          window.localStorage.setItem("senki-kitchen-made-" + room,
+            JSON.stringify(Object.keys(kitchenMadeIds)));
+        } catch (e) { /* storage unavailable */ }
+      }
+      /* Drop marks for orders that no longer exist. Only after the
+         initial sync load, so a reload does not wipe marks before the
+         orders arrive. */
+      function pruneKitchenMade() {
+        loadKitchenMade();
+        if (!initialLoaded) return;
+        var alive = {};
+        orders.forEach(function (o) { alive[o.id] = true; });
+        var changed = false;
+        Object.keys(kitchenMadeIds).forEach(function (id) {
+          if (!alive[id]) { delete kitchenMadeIds[id]; changed = true; }
+        });
+        if (changed) saveKitchenMade();
+      }
+      function attachKitchenLongPress(card, order) {
+        var timer = null;
+        var pointerId = null;
+        var startX = 0;
+        var startY = 0;
+        function cancel() {
+          if (timer) clearTimeout(timer);
+          timer = null;
+          pointerId = null;
+          card.classList.remove("kitchen-pressing");
+        }
+        card.addEventListener("pointerdown", function (e) {
+          if (!kitchenMode) return;
+          if (e.pointerType === "mouse" && e.button !== 0) return;
+          if (e.target.closest && e.target.closest("button")) return;
+          cancel();
+          pointerId = e.pointerId;
+          startX = e.clientX;
+          startY = e.clientY;
+          card.classList.add("kitchen-pressing");
+          timer = setTimeout(function () {
+            timer = null;
+            pointerId = null;
+            card.classList.remove("kitchen-pressing");
+            loadKitchenMade();
+            if (kitchenMadeIds[order.id]) delete kitchenMadeIds[order.id];
+            else kitchenMadeIds[order.id] = true;
+            saveKitchenMade();
+            card.classList.toggle("kitchen-made", !!kitchenMadeIds[order.id]);
+            if (navigator.vibrate) {
+              try { navigator.vibrate(30); } catch (err) { /* unsupported */ }
+            }
+          }, 600);
+        });
+        card.addEventListener("pointermove", function (e) {
+          if (pointerId === null || e.pointerId !== pointerId) return;
+          if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) cancel();
+        });
+        card.addEventListener("pointerup", cancel);
+        card.addEventListener("pointercancel", cancel);
+        card.addEventListener("pointerleave", cancel);
+        /* Android long-press would otherwise pop the context menu
+           before the timer fires; suppress it in kitchen display. */
+        card.addEventListener("contextmenu", function (e) {
+          if (kitchenMode) e.preventDefault();
+        });
+      }
+
       /* ---------------- toast ---------------- */
       var toastTimer = null;
       function toast(message, actionLabel, actionFn) {
@@ -2525,11 +2637,14 @@
         $("clear-all").disabled = orders.length === 0 && nextNumber === 1;
         $("empty").classList.toggle("hidden", orders.length !== 0);
 
+        pruneKitchenMade();
         var container = $("orders");
         container.textContent = "";
         orders.forEach(function (o) {
           var card = document.createElement("article");
-          card.className = "order" + (flashIds[o.id] ? " new-arrival" : "") + (o.printed ? " printed" : "");
+          card.className = "order" + (flashIds[o.id] ? " new-arrival" : "") + (o.printed ? " printed" : "")
+            + (kitchenMadeIds[o.id] ? " kitchen-made" : "");
+          attachKitchenLongPress(card, o);
 
           var head = document.createElement("div");
           head.className = "order-head";
