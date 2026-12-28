@@ -676,6 +676,9 @@
       .into button[data-type="TO"][aria-pressed="true"]{background:#e65100!important;border-color:#bf360c!important;color:#fff!important;box-shadow:0 3px 10px rgba(230,81,0,.45)}
       .into button[aria-pressed="true"] .small{color:#fff!important}
       .into.error button{outline:4px solid #c62828;outline-offset:2px}
+      /* karadenpyo-key: empty-slip key, dashed grey so it is not hit by mistake */
+      #kara-btn{display:block;width:100%;margin-top:10px;padding:14px;background:#fff;border:2px dashed #8a8580;border-radius:6px;color:#5a554f;font-size:18px;font-weight:700;cursor:pointer}
+      #kara-btn:active{background:#efedeb}
       /* IN/TO badges: bigger, same colours everywhere (summary/list/kitchen) */
       .badge.in{background:#0077c7!important;color:#fff!important}
       .badge.to{background:#e65100!important;color:#fff!important}
@@ -762,6 +765,7 @@
               <span class="big">TO</span><span class="small">持ち帰り</span>
             </button>
           </div>
+          <button type="button" id="kara-btn">空伝票（先聞き未実施）</button>
         </section>
 
         <!-- manual input panel removed; textarea kept hidden as internal state -->
@@ -1258,7 +1262,7 @@
           e: resetEpoch,
           o: orders.map(function (o) {
             return [
-              o.id, o.number, o.type === "TO" ? 1 : 0, o.menu,
+              o.id, o.number, o.type === "TO" ? 1 : o.type === "IN" ? 0 : 2, o.menu,
               Math.max(0, POINT_OPTIONS.indexOf(o.point)),
               (o.pays || []).reduce(function (mask, p) {
                 var i = PAY_OPTIONS.indexOf(p);
@@ -1301,7 +1305,7 @@
           list.push({
             id: seenId,
             number: Math.max(1, Math.floor(Number(row[1])) || i + 1),
-            type: row[2] === 1 ? "TO" : "IN",
+            type: row[2] === 1 ? "TO" : row[2] === 2 ? "" : "IN",
             menu: row[3],
             point: point,
             pays: pays,
@@ -1880,6 +1884,26 @@
           $("into").classList.remove("error");
           clearStep1Error();
           renderDraft();
+        });
+      });
+
+      /* karadenpyo-key: one tap registers an empty slip, skipping
+         IN/TO selection and the confirmation screen. Numbering is
+         the normal sequence; type "" (payload row[2]=2) shows no
+         IN/TO badge. Old clients decode 2 as IN, so nothing breaks. */
+      $("kara-btn").addEventListener("click", function () {
+        if (editingId) return;
+        var order = {
+          id: Date.now() + "-" + nextNumber, number: nextNumber,
+          type: "", menu: "先聞き未実施", point: "なし", pays: []
+        };
+        nextNumber = wrapNumber(nextNumber + 1);
+        orders.push(order);
+        renderList();
+        publish();
+        playKeyBeep(true);
+        toast("#" + order.number + " 空伝票を登録しました", "リストを見る", function () {
+          showView("list");
         });
       });
 
@@ -2524,7 +2548,7 @@
           : nextNumber;
         $("summary-num").textContent = "#" + num;
         var badge = $("summary-badge");
-        badge.className = "badge " + (draft.type === "IN" ? "in" : "to");
+        badge.className = "badge " + (draft.type === "IN" ? "in" : "to") + (draft.type ? "" : " hidden");
         badge.textContent = draft.type === "IN" ? "IN 店内" : "TO 持ち帰り";
         renderMenuText($("summary-menu"), draft.menu.trim());
       }
@@ -2652,11 +2676,13 @@
           var num = document.createElement("span");
           num.className = "order-num";
           num.textContent = "#" + o.number;
-          var badge = document.createElement("span");
-          badge.className = "badge " + (o.type === "IN" ? "in" : "to");
-          badge.textContent = o.type === "IN" ? "IN 店内" : "TO 持ち帰り";
           head.appendChild(num);
-          head.appendChild(badge);
+          if (o.type === "IN" || o.type === "TO") {
+            var badge = document.createElement("span");
+            badge.className = "badge " + (o.type === "IN" ? "in" : "to");
+            badge.textContent = o.type === "IN" ? "IN 店内" : "TO 持ち帰り";
+            head.appendChild(badge);
+          }
           if (o.printed) {
             if (o.dupWarn) {
               var dupBadge = document.createElement("span");
