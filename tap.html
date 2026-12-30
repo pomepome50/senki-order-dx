@@ -334,6 +334,9 @@
       }
       .summary-num { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
       .summary-menu { margin: 0; font-size: 19px; font-weight: 600; white-space: pre-wrap; word-break: break-word; }
+      /* price-estimate: trial display on confirmation screen only */
+      .summary-price { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--border, #d6d3d0); font-size: 22px; font-weight: 800; }
+      .summary-price .price-note { display: block; margin-top: 4px; font-size: 13px; font-weight: 600; color: #6b675f; }
       .summary-note { margin: 10px 0 0; font-size: 12px; color: var(--ink-2); }
 
       /* ---------- sticky action bar ---------- */
@@ -820,6 +823,7 @@
             <span class="badge in" id="summary-badge">IN 店内</span>
           </div>
           <p class="summary-menu" id="summary-menu"></p>
+          <p class="summary-price" id="summary-price"></p>
           <p class="summary-note">内容を確認して「登録する」を押してください。直すときは「← 戻る」</p>
         </section>
 
@@ -2562,6 +2566,82 @@
           el.appendChild(row);
         });
       }
+      /* price-estimate (trial): known prices only. If any item has no
+         registered price, no total is shown, so a wrong amount is
+         never presented. Wording is an estimate; register is final. */
+      var PRICE_TABLE = [
+        /* [name, R price, L price or null, kind] kind: drink/food/cake/soft */
+        ["プレミアムアイスラテ", 510, null, "drink"],
+        ["アーモンドラテ", 590, 640, "drink"],
+        ["りんごロイヤル", 610, 660, "drink"],
+        ["タピオカ黒糖", 630, null, "drink"],
+        ["タピオカロイヤル", 630, null, "drink"],
+        ["ブレンド", 350, 400, "drink"],
+        ["アイスラテ", 450, 500, "drink"],
+        ["ラテ", 450, 500, "drink"],
+        ["アイス", 350, 400, "drink"],
+        ["アメリカン", 350, null, "drink"],
+        ["エスプレッソ", 350, null, "drink"],
+        ["ティー", 330, null, "drink"],
+        ["バナナシェイク", 570, null, "drink"],
+        ["ミルクシェイク", 500, null, "drink"],
+        ["コーヒーシェイク", 500, null, "drink"],
+        ["チーズAサンド", 580, null, "milano"],
+        ["カマンBサンド", 690, null, "milano"],
+        ["Aサンド", 520, null, "milano"],
+        ["Bサンド", 630, null, "milano"],
+        ["ローストビーフ", 690, null, "milano"],
+        ["フレンチバナナ", 570, null, "french"],
+        ["フレンチハニー", 520, null, "french"],
+        ["ロングジャーマン", 390, null, "food"],
+        ["ロングレタス", 430, null, "food"],
+        ["ツナチェダー", 450, null, "food"],
+        ["カルツォーネ", 480, null, "food"],
+        ["大豆のミート", 590, null, "food"],
+        ["ジャーマン", 320, null, "food"],
+        ["レタスドッグ", 370, null, "food"],
+        ["チーズトースト", 300, null, "food"],
+        ["トースト", 240, null, "food"],
+        ["ミルクレープ", 440, null, "cake"],
+        ["コーンマロン", 430, null, "soft"],
+        ["カップマロン", 430, null, "soft"],
+        ["コーンソフト", 350, null, "soft"],
+        ["カップソフト", 350, null, "soft"],
+        ["コーンチョコ", 380, null, "soft"],
+        ["カップチョコ", 380, null, "soft"],
+        ["コーン黒糖", 380, null, "soft"],
+        ["カップ黒糖", 380, null, "soft"],
+        ["コーン抹茶", 380, null, "soft"],
+        ["カップ抹茶", 380, null, "soft"]
+      ];
+      function estimatePrice(menu) {
+        var total = 0, drinks = 0, milanoFrench = 0, cakes = 0, unknown = false;
+        String(menu).split("\n").forEach(function (line) {
+          if (!line.trim()) return;
+          var qty = 1;
+          var qm = line.match(/×(\d+)/);
+          if (qm) qty = parseInt(qm[1], 10);
+          var isL = /(^|[\s・])L([\s・]|$)/.test(line);
+          var plain = line.replace(/【[^】]+】/g, " ");
+          var hit = null;
+          for (var i = 0; i < PRICE_TABLE.length; i++) {
+            if (plain.indexOf(PRICE_TABLE[i][0]) >= 0) { hit = PRICE_TABLE[i]; break; }
+          }
+          if (!hit) { unknown = true; return; }
+          var unit = (isL && hit[2]) ? hit[2] : hit[1];
+          if (line.indexOf("ジャム") >= 0) unit += 30;
+          if (line.indexOf("フロート") >= 0) unit += 150;
+          total += unit * qty;
+          if (hit[3] === "drink") drinks += qty;
+          if (hit[3] === "milano" || hit[3] === "french") milanoFrench += qty;
+          if (hit[3] === "cake") cakes += qty;
+        });
+        if (unknown || total === 0) return null;
+        var set50 = Math.min(drinks, milanoFrench);
+        var rest = drinks - set50;
+        var set30 = Math.min(rest, cakes);
+        return { total: total - set50 * 50 - set30 * 30, discount: set50 * 50 + set30 * 30 };
+      }
       function renderSummary() {
         var num = editingId
           ? (orders.find(function (o) { return o.id === editingId; }) || {}).number
@@ -2571,6 +2651,15 @@
         badge.className = "badge " + (draft.type === "IN" ? "in" : "to") + (draft.type ? "" : " hidden");
         badge.textContent = draft.type === "IN" ? "IN 店内" : "TO 持ち帰り";
         renderMenuText($("summary-menu"), draft.menu.trim());
+        var est = estimatePrice(draft.menu.trim());
+        var priceEl = $("summary-price");
+        if (est) {
+          priceEl.innerHTML = "目安 約" + est.total.toLocaleString() + "円" +
+            (est.discount ? "（セット割引 −" + est.discount + "円 見込み）" : "") +
+            '<span class="price-note">金額は目安です。確定はレジで行います</span>';
+        } else {
+          priceEl.innerHTML = '<span class="price-note">価格未登録の商品があるため、金額の目安は表示しません</span>';
+        }
       }
 
       /* ---------------- submit / edit ---------------- */
