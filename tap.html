@@ -2357,7 +2357,7 @@
           qty = Number(m[2]); s = s.slice(0, m.index + 1).trim();
         }
         var temp = null, nameHasTemp = false;
-        if ((m = s.match(/^(プレミアムアイスカフェラテ|アイス(コーヒー|ティー|ルイボスティー|カフェラテ))/))) {
+        if ((m = s.match(/^(プレミアムアイス(カフェ)?ラテ|アイス(コーヒー|ティー|ルイボスティー|カフェラテ))/))) {
           temp = "アイス"; nameHasTemp = true;
           s = m[0] + " " + s.slice(m[0].length).replace(/ホット|アイス/g, " ");
           s = s.replace(/\s+/g, " ").trim();
@@ -2398,6 +2398,10 @@
         if (name.indexOf("ブレンド") >= 0) { temp = null; nameHasTemp = false; }
         if (name.indexOf("アメリカン") >= 0) { temp = null; nameHasTemp = false; size = null; }
         if (name.indexOf("エスプレッソ") >= 0) { temp = null; nameHasTemp = false; size = null; }
+        /* プレミアムアイスラテはRのみ、名前はプレミアムアイスラテのまま */
+        if (name === "プレミアムアイスラテ") { size = null; }
+        /* ルイボスティーはホット・Rのみ。アイスルイボスティーは別メニューでサイズあり */
+        if (name === "ルイボスティー") { temp = null; nameHasTemp = false; size = null; }
         if (SOFT_PATTERN.test(name)) {
           return { kind: "food", text: [name, optText || null, qtyText].filter(Boolean).join(" ") };
         }
@@ -2510,9 +2514,11 @@
              対象外にしないよう、名前末尾のティーだけを見る */
           var plainTea = /(^|[SRML])(ホット)?ティー$/.test(compact);
           var icedTea = /(^|[SRML])アイスティー$/.test(compact);
-          var fixedTemp = plainTea || icedTea ||
+          /* ルイボスティーはホット・Rのみ。アイスルイボスティーは別メニュー */
+          var rooibosHot = /(^|[SRML])(ホット)?ルイボスティー$/.test(compact);
+          var fixedTemp = plainTea || icedTea || rooibosHot ||
             /ブレンド|アメリカン|エスプレッソ|ジュース|タピオカ|シェイク|フロート/.test(compact);
-          var fixedSize = plainTea ||
+          var fixedSize = plainTea || rooibosHot ||
             /アメリカン|エスプレッソ|タピオカ|プレミアムアイス(カフェ)?ラテ|シェイク|フロート/.test(compact);
           var hasTemp = /ホット|アイス/.test(compact);
           var hasSize = /(^|[\s・])[SRML]([\s・]|$)/.test(name) || /^[SRML]・/.test(name) || / [SRML]$/.test(name);
@@ -2576,6 +2582,24 @@
         ["りんごロイヤル", 610, 660, "drink"],
         ["タピオカ黒糖", 630, null, "drink"],
         ["タピオカロイヤル", 630, null, "drink"],
+        ["カフェインレスアイスハニーカフェオレ", 510, 560, "drink"],
+        ["カフェインレスコーヒー", 330, 430, "drink"],
+        ["カフェインレスラテ", 430, 530, "drink"],
+        ["カフェインレス豆乳ラテ", 450, 550, "drink"],
+        ["抹茶豆乳ラテ", 590, 640, "drink"],
+        ["黒糖ラテ", 570, 620, "drink"],
+        ["抹茶ラテ", 570, 620, "drink"],
+        ["ココア", 530, 580, "drink"],
+        ["カフェモカ", 580, 630, "drink"],
+        ["豆乳ラテ", 470, 520, "drink"],
+        ["ハニーカフェオレ", 480, 530, "drink"],
+        ["アイスルイボスティー", 410, 460, "drink"],
+        ["ルイボスティー", 360, null, "drink"],
+        ["ロイヤルミルクティー", 480, 530, "drink"],
+        ["豆乳ティー", 500, 550, "drink"],
+        ["アイスティー", 380, 430, "drink"],
+        ["みかんジュース", 470, 520, "drink"],
+        ["りんごジュース", 470, 520, "drink"],
         ["ブレンド", 350, 400, "drink"],
         ["アイスラテ", 450, 500, "drink"],
         ["ラテ", 450, 500, "drink"],
@@ -2629,6 +2653,9 @@
           }
           if (!hit) { unknown = true; return; }
           var unit = (isL && hit[2]) ? hit[2] : hit[1];
+          /* カフェインレスはアイスRがホットRより50円高い（メニュー表） */
+          if (/^カフェインレス(コーヒー|ラテ|豆乳ラテ)$/.test(hit[0]) &&
+              line.indexOf("アイス") >= 0 && !isL) unit += 50;
           if (line.indexOf("ジャム") >= 0) unit += 30;
           if (line.indexOf("フロート") >= 0) unit += 150;
           total += unit * qty;
