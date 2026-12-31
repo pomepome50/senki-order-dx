@@ -2222,13 +2222,28 @@
 
       /* fukubukuro-barcode: scan JAN, bean bags ask grind 1/3/4/6.
          Unknown JAN is registered on this device (name/price/kind)
-         until the store master is built in from price-tag photos. */
+         built-in master from price-tag photos 2026-12-31 (no.6 and yakigashi pending). */
       (function () {
         var btn = $("barcode-btn"), modal = $("barcode-modal"), box = $("barcode-box");
         if (!btn || !modal || !box) return;
         var stream = null, scanning = false;
+        var BUILTIN = {
+          "2010000175514": { name: "①オリジナルバッグセット", price: 12000, kind: "fukubukuro" },
+          "2010000175507": { name: "②オリジナルバッグセット", price: 7500, kind: "fukubukuro" },
+          "2010000175439": { name: "③ドリップカフェセット25パック", price: 2900, kind: "fukubukuro" },
+          "2010000175446": { name: "④ドリップカフェセット50パック", price: 5300, kind: "fukubukuro" },
+          "2010000175453": { name: "⑤ドリップカフェセット75パック", price: 7700, kind: "fukubukuro" },
+          "2010000175477": { name: "⑦コーヒー豆セット2パック", price: 2400, kind: "bean" },
+          "2010000175484": { name: "⑧コーヒー豆セット4パック", price: 4400, kind: "bean" },
+          "2010000175491": { name: "⑨コーヒー豆セット6パック", price: 6400, kind: "bean" }
+        };
         function master() {
-          try { return JSON.parse(localStorage.getItem("senki-barcode-products") || "{}"); } catch (e) { return {}; }
+          var local = {};
+          try { local = JSON.parse(localStorage.getItem("senki-barcode-products") || "{}"); } catch (e) {}
+          var merged = {}, k;
+          for (k in BUILTIN) merged[k] = BUILTIN[k];
+          for (k in local) merged[k] = local[k];
+          return merged;
         }
         function saveMaster(m) { try { localStorage.setItem("senki-barcode-products", JSON.stringify(m)); } catch (e) {} }
         function stopCam() {
