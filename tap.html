@@ -2293,15 +2293,37 @@
           "4932707157335": { name: "バウム", price: 160, kind: "yakigashi" },
           "4932707168317": { name: "&NUTS", price: 150, kind: "yakigashi" }
         };
+        var sharedMaster = {};
+        function productsUrl() { return SYNC_DB + "/rooms/" + room + "products.json"; }
+        function localMaster() {
+          try { return JSON.parse(localStorage.getItem("senki-barcode-products") || "{}"); } catch (e) { return {}; }
+        }
         function master() {
-          var local = {};
-          try { local = JSON.parse(localStorage.getItem("senki-barcode-products") || "{}"); } catch (e) {}
-          var merged = {}, k;
+          var merged = {}, k, local = localMaster();
           for (k in BUILTIN) merged[k] = BUILTIN[k];
+          for (k in sharedMaster) merged[k] = sharedMaster[k];
           for (k in local) merged[k] = local[k];
           return merged;
         }
         function saveMaster(m) { try { localStorage.setItem("senki-barcode-products", JSON.stringify(m)); } catch (e) {} }
+        /* shared product master: registered JANs sync to all devices in the room */
+        function fetchShared(cb) {
+          fetch(productsUrl()).then(function (r) { return r.json(); }).then(function (data) {
+            if (data && typeof data === "object") sharedMaster = data;
+            if (cb) cb();
+          }).catch(function () { if (cb) cb(); });
+        }
+        function pushShared(jan, prod) {
+          fetchShared(function () {
+            sharedMaster[jan] = prod;
+            fetch(productsUrl(), { method: "PUT", body: JSON.stringify(sharedMaster) }).catch(function () {});
+          });
+        }
+        fetchShared(function () {
+          var local = localMaster(), k, dirty = false;
+          for (k in local) if (!sharedMaster[k]) { sharedMaster[k] = local[k]; dirty = true; }
+          if (dirty) fetch(productsUrl(), { method: "PUT", body: JSON.stringify(sharedMaster) }).catch(function () {});
+        });
         function stopCam() {
           scanning = false;
           if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
@@ -2396,7 +2418,7 @@
             if (prod.kind === "bean") askGrind(prod); else addLine(prod, null);
             return;
           }
-          show("<h2>初めてのバーコード</h2><p>JAN " + esc(jan) + "<br>商品を登録してください（この端末に保存）</p>" +
+          show("<h2>初めてのバーコード</h2><p>JAN " + esc(jan) + "<br>商品を登録してください（全端末で共有）</p>" +
             '<input id="bc-name" placeholder="商品名（例：コーヒー豆福袋）">' +
             '<input id="bc-price" type="number" inputmode="numeric" placeholder="値段（円）">' +
             '<button type="button" class="primary" data-kind="bean">コーヒー豆の福袋</button>' +
@@ -2409,7 +2431,7 @@
               var name = $("bc-name").value.trim(), price = parseInt($("bc-price").value, 10);
               if (!name || !price) { alert("商品名と値段を入れてください"); return; }
               prod = { name: name, price: price, kind: b.dataset.kind };
-              m[jan] = prod; saveMaster(m);
+              m[jan] = prod; saveMaster(m); pushShared(jan, prod);
               if (prod.kind === "bean") askGrind(prod); else addLine(prod, null);
             };
           });
@@ -2427,6 +2449,7 @@
           };
         }
         btn.addEventListener("click", function () {
+          fetchShared();
           show("<h2>バーコード読み取り</h2><video id=\"bc-video\" playsinline muted></video>" +
             '<button type="button" id="bc-manual">JANコードを手入力</button>' +
             '<button type="button" id="bc-cancel">やめる</button>');
