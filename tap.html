@@ -2259,20 +2259,34 @@
         function close() { stopCam(); modal.classList.add("hidden"); box.innerHTML = ""; }
         function show(html) { box.innerHTML = html; modal.classList.remove("hidden"); }
         function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
-        function addLine(prod, grind) {
+        function addLine(prod, grind, receipt) {
           var head = prod.kind === "yakigashi" ? "焼き菓子" : "福袋";
           var line = head + " " + prod.name;
           if (prod.kind === "bean") line += grind ? " 【挽き" + grind.n + " " + grind.label + "】" : " 【挽かない】";
+          if (receipt) line += " 【受付番号 " + receipt + "】";
           line += " ¥" + prod.price;
           insertPreset(line, false);
           close();
+        }
+        function askReceipt(prod, grind) {
+          var nums = ["A1", "B2", "C3", "D4"];
+          show("<h2>福袋受付番号</h2><p>渡した番号札を選んでください</p>" + nums.map(function (n) {
+            return '<button type="button" class="primary" data-receipt="' + n + '">' + n + "</button>";
+          }).join("") +
+            '<button type="button" id="bc-receipt-none">番号札なし</button>' +
+            '<button type="button" id="bc-cancel">やめる</button>');
+          box.querySelectorAll("[data-receipt]").forEach(function (b) {
+            b.onclick = function () { addLine(prod, grind, b.dataset.receipt); };
+          });
+          $("bc-receipt-none").onclick = function () { addLine(prod, grind, null); };
+          $("bc-cancel").onclick = close;
         }
         function askGrind(prod) {
           show("<h2>" + esc(prod.name) + "</h2><p>コーヒー豆を挽きますか？</p>" +
             '<button type="button" class="primary" id="bc-grind-yes">挽く</button>' +
             '<button type="button" id="bc-grind-no">挽かない</button>' +
             '<button type="button" id="bc-cancel">やめる</button>');
-          $("bc-grind-no").onclick = function () { addLine(prod, null); };
+          $("bc-grind-no").onclick = function () { askReceipt(prod, null); };
           $("bc-cancel").onclick = close;
           $("bc-grind-yes").onclick = function () {
             var opts = [
@@ -2285,7 +2299,7 @@
               return '<button type="button" class="grind" data-i="' + i + '">' + o.n + "　" + o.label + "<small>" + o.hint + "</small></button>";
             }).join("") + '<button type="button" id="bc-cancel">やめる</button>');
             box.querySelectorAll(".grind").forEach(function (b) {
-              b.onclick = function () { addLine(prod, opts[Number(b.dataset.i)]); };
+              b.onclick = function () { askReceipt(prod, opts[Number(b.dataset.i)]); };
             });
             $("bc-cancel").onclick = close;
           };
