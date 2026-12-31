@@ -483,11 +483,14 @@
       /* ---------- tablet / kitchen display ---------- */
       /* fukubukuro display: receipt number + bag lines only, big */
       body.fukubukuro .tabs, body.fukubukuro #bar-list, body.fukubukuro .list-head,
-      body.fukubukuro .order-actions, body.fukubukuro .order-meta,
+      body.fukubukuro .order-meta,
       body.fukubukuro .sync-note, body.fukubukuro .sound-note { display: none; }
       body.fukubukuro .order-num { font-size: 64px; font-weight: 900; color: #5d4037; }
       body.fukubukuro .order-menu { font-size: 32px; line-height: 1.5; margin-bottom: 0; }
       body.fukubukuro .menu-cat-head { display: none; }
+      body.fukubukuro .order-actions { grid-template-columns: 1fr; margin-top: 12px; }
+      body.fukubukuro .btn-handed { min-height: 64px; font-size: 24px; font-weight: 900;
+        background: #5d4037; color: #fff; border: none; border-radius: 8px; }
       #fukubukuro-toggle[aria-pressed="true"] { background: #5d4037; color: #fff; }
       #kitchen-toggle[aria-pressed="true"] {
         background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
@@ -1325,7 +1328,8 @@
                 return i >= 0 ? mask | (1 << i) : mask;
               }, 0),
               o.printed ? (o.dupWarn ? 2 : 1) : 0,
-              Math.max(0, Math.floor(Number(o.printedRev)) || 0)
+              Math.max(0, Math.floor(Number(o.printedRev)) || 0),
+              Math.max(0, Math.floor(Number(o.handedRev)) || 0)
             ];
           }),
           del: deletedIds.slice(-100)
@@ -1367,7 +1371,8 @@
             pays: pays,
             printed: payload.v >= 4 && row[6] >= 1,
             dupWarn: payload.v >= 4 && row[6] === 2,
-            printedRev: payload.v >= 4 ? Math.max(0, Math.floor(Number(row[7])) || 0) : 0
+            printedRev: payload.v >= 4 ? Math.max(0, Math.floor(Number(row[7])) || 0) : 0,
+            handedRev: Math.max(0, Math.floor(Number(row[8])) || 0)
           });
         }
         var del = Array.isArray(payload.del)
@@ -1409,6 +1414,7 @@
           seen[o.id] = true;
           var mine = localById[o.id];
           var mRev = mine ? Math.max(0, Math.floor(Number(mine.printedRev)) || 0) : 0;
+          o = Object.assign({}, o, { handedRev: Math.max(Math.floor(Number(o.handedRev)) || 0, mine ? Math.floor(Number(mine.handedRev)) || 0 : 0) });
           var rRev = Math.max(0, Math.floor(Number(o.printedRev)) || 0);
           if (mine && mRev > rRev) {
             merged.push(Object.assign({}, o, {
@@ -1460,7 +1466,8 @@
           (state.orders || []).map(function (o) {
             return [o.id, o.number, o.type, o.menu, o.point,
               (o.pays || []).join("+"), o.printed ? (o.dupWarn ? 2 : 1) : 0,
-              Math.max(0, Math.floor(Number(o.printedRev)) || 0)];
+              Math.max(0, Math.floor(Number(o.printedRev)) || 0),
+              Math.max(0, Math.floor(Number(o.handedRev)) || 0)];
           })
         ]);
       }
@@ -1525,7 +1532,9 @@
         var printedRevLost = orders.some(function (o) {
           var e = echoById[o.id];
           return e && (Math.max(0, Math.floor(Number(o.printedRev)) || 0) >
-            Math.max(0, Math.floor(Number(e.printedRev)) || 0));
+            Math.max(0, Math.floor(Number(e.printedRev)) || 0) ||
+            Math.max(0, Math.floor(Number(o.handedRev)) || 0) >
+            Math.max(0, Math.floor(Number(e.handedRev)) || 0));
         });
         if (resurrected || missingTomb || epochLost || printedRevLost) publish();
       }
@@ -3075,11 +3084,11 @@
         container.textContent = "";
         orders.forEach(function (o) {
           var fukuLines = o.menu.split("\n").filter(function (l) { return /^福袋/.test(l.trim()); });
-          if (fukubukuroMode && !fukuLines.length) return;
+          if (fukubukuroMode && (!fukuLines.length || o.handedRev)) return;
           var kitchenLines = o.menu.split("\n").filter(function (l) { return !/^福袋/.test(l.trim()); });
           if (kitchenMode && !kitchenLines.filter(function (l) { return l.trim(); }).length) return;
           var card = document.createElement("article");
-          card.className = "order" + (o.menu === "先聞き未実施" && o.type !== "IN" && o.type !== "TO" ? " kara" : "") + (flashIds[o.id] ? " new-arrival" : "") + (o.printed ? " printed" : "")
+          card.className = "order" + (o.menu === "先聞き未実施" && o.type !== "IN" && o.type !== "TO" ? " kara" : "") + (flashIds[o.id] ? " new-arrival" : "") + (o.printed && !fukubukuroMode ? " printed" : "")
             + (!o.printed && kitchenMadeIds[o.id] ? " kitchen-made" : "");
           attachKitchenLongPress(card, o);
 
@@ -3143,8 +3152,13 @@
             var dup = prevPrinted.some(function (x) {
               return x.type === o.type && x.menu === o.menu;
             });
-            prevPrinted.forEach(function (x) { addTombstone(x.id); });
-            orders = orders.filter(function (x) { return !x.printed || x.id === o.id; });
+            prevPrinted.forEach(function (x) {
+              if (!x.handedRev && /^福袋/m.test(x.menu)) return; /* keep until handed over */
+              addTombstone(x.id);
+            });
+            orders = orders.filter(function (x) {
+              return !x.printed || x.id === o.id || (!x.handedRev && /^福袋/m.test(x.menu));
+            });
             o.printed = true;
             o.dupWarn = dup;
             o.printedRev = Math.max(Date.now(), (Math.floor(Number(o.printedRev)) || 0) + 1);
@@ -3154,9 +3168,23 @@
               ? "⚠ #" + o.number + " は直前の伝票出力済と内容が同じです（重複かも）"
               : "#" + o.number + " を伝票出力済にしました");
           });
-          if (!o.printed) actions.appendChild(editBtn);
-          actions.appendChild(delBtn);
-          actions.appendChild(doneBtn);
+          if (fukubukuroMode) {
+            var handedBtn = document.createElement("button");
+            handedBtn.type = "button";
+            handedBtn.className = "btn-handed";
+            handedBtn.textContent = "受け渡し済にする";
+            handedBtn.addEventListener("click", function () {
+              o.handedRev = Date.now();
+              renderList();
+              publish();
+              toast((receiptMatch ? receiptMatch[1] : "#" + o.number) + " を受け渡し済にしました");
+            });
+            actions.appendChild(handedBtn);
+          } else {
+            if (!o.printed) actions.appendChild(editBtn);
+            actions.appendChild(delBtn);
+            actions.appendChild(doneBtn);
+          }
           card.appendChild(actions);
 
           container.appendChild(card);
