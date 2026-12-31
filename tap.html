@@ -477,6 +477,14 @@
 
 
       /* ---------- tablet / kitchen display ---------- */
+      /* fukubukuro display: receipt number + bag lines only, big */
+      body.fukubukuro .tabs, body.fukubukuro #bar-list, body.fukubukuro .list-head,
+      body.fukubukuro .order-actions, body.fukubukuro .order-meta,
+      body.fukubukuro .sync-note, body.fukubukuro .sound-note { display: none; }
+      body.fukubukuro .order-num { font-size: 64px; font-weight: 900; color: #5d4037; }
+      body.fukubukuro .order-menu { font-size: 32px; line-height: 1.5; margin-bottom: 0; }
+      body.fukubukuro .menu-cat-head { display: none; }
+      #fukubukuro-toggle[aria-pressed="true"] { background: #5d4037; color: #fff; }
       #kitchen-toggle[aria-pressed="true"] {
         background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
       }
@@ -771,6 +779,7 @@
         <button type="button" id="sound-toggle" aria-pressed="true">通知音：ON</button>
         <button type="button" id="sound-test">音テスト</button>
         <button type="button" id="kitchen-toggle" aria-pressed="false">キッチン表示</button>
+        <button type="button" id="fukubukuro-toggle" aria-pressed="false">福袋表示</button>
         <p class="sound-note" id="sound-note"></p>
       </div>
 
@@ -1788,10 +1797,38 @@
       $("kitchen-toggle").addEventListener("click", function () {
         kitchenMode = !kitchenMode;
         try { localStorage.setItem("senki-kitchen", kitchenMode ? "1" : "0"); } catch (e) {}
+        if (kitchenMode && typeof fukubukuroMode !== "undefined" && fukubukuroMode) {
+          fukubukuroMode = false;
+          try { localStorage.setItem("senki-fukubukuro", "0"); } catch (e) {}
+          renderFukubukuroToggle();
+        }
         renderKitchenToggle();
+        renderList();
         if (kitchenMode) showView("list");
       });
       renderKitchenToggle();
+      /* fukubukuro display mode: like kitchen, per device */
+      var fukubukuroMode = false;
+      try { fukubukuroMode = localStorage.getItem("senki-fukubukuro") === "1"; } catch (e) {}
+      function renderFukubukuroToggle() {
+        document.body.classList.toggle("fukubukuro", fukubukuroMode);
+        var btn = $("fukubukuro-toggle");
+        btn.setAttribute("aria-pressed", String(fukubukuroMode));
+        btn.textContent = fukubukuroMode ? "福袋表示：ON" : "福袋表示";
+      }
+      $("fukubukuro-toggle").addEventListener("click", function () {
+        fukubukuroMode = !fukubukuroMode;
+        try { localStorage.setItem("senki-fukubukuro", fukubukuroMode ? "1" : "0"); } catch (e) {}
+        if (fukubukuroMode && kitchenMode) {
+          kitchenMode = false;
+          try { localStorage.setItem("senki-kitchen", "0"); } catch (e) {}
+          renderKitchenToggle();
+        }
+        renderFukubukuroToggle();
+        renderList();
+        if (fukubukuroMode) showView("list");
+      });
+      renderFukubukuroToggle();
 
       /* Kitchen-only "made" marks (red diagonal slash), toggled by
          long-pressing an order card in kitchen display. Kept in this
@@ -2259,16 +2296,20 @@
         function close() { stopCam(); modal.classList.add("hidden"); box.innerHTML = ""; }
         function show(html) { box.innerHTML = html; modal.classList.remove("hidden"); }
         function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
-        function addLine(prod, grind, receipt) {
+        function addLine(prod, grind, receipt, partialBeans) {
           var head = prod.kind === "yakigashi" ? "焼き菓子" : "福袋";
           var line = head + " " + prod.name;
-          if (prod.kind === "bean") line += grind ? " 【挽き" + grind.n + " " + grind.label + "】" : " 【挽かない】";
+          if (prod.kind === "bean") line += grind
+            ? (partialBeans && partialBeans.length
+              ? " 【一部挽き " + partialBeans.join("・") + " 挽き" + grind.n + " " + grind.label + "】"
+              : " 【全部挽き 挽き" + grind.n + " " + grind.label + "】")
+            : " 【挽かない】";
           if (receipt) line += " 【受付番号 " + receipt + "】";
           line += " ¥" + prod.price;
           insertPreset(line, false);
           close();
         }
-        function askReceipt(prod, grind) {
+        function askReceipt(prod, grind, partialBeans) {
           var nums = ["A1", "B2", "C3", "D4"];
           show("<h2>福袋受付番号</h2><p>渡した番号札を選んでください</p>" + nums.map(function (n) {
             return '<button type="button" class="primary" data-receipt="' + n + '">' + n + "</button>";
@@ -2276,9 +2317,9 @@
             '<button type="button" id="bc-receipt-none">番号札なし</button>' +
             '<button type="button" id="bc-cancel">やめる</button>');
           box.querySelectorAll("[data-receipt]").forEach(function (b) {
-            b.onclick = function () { addLine(prod, grind, b.dataset.receipt); };
+            b.onclick = function () { addLine(prod, grind, b.dataset.receipt, partialBeans); };
           });
-          $("bc-receipt-none").onclick = function () { addLine(prod, grind, null); };
+          $("bc-receipt-none").onclick = function () { addLine(prod, grind, null, partialBeans); };
           $("bc-cancel").onclick = close;
         }
         function askGrind(prod) {
@@ -2289,6 +2330,38 @@
           $("bc-grind-no").onclick = function () { askReceipt(prod, null); };
           $("bc-cancel").onclick = close;
           $("bc-grind-yes").onclick = function () {
+            show("<h2>挽く範囲</h2>" +
+              '<button type="button" class="primary" id="bc-grind-all">全部挽く</button>' +
+              '<button type="button" id="bc-grind-part">一部だけ挽く</button>' +
+              '<button type="button" id="bc-cancel">やめる</button>');
+            $("bc-cancel").onclick = close;
+            $("bc-grind-all").onclick = function () { askGrindNumber(prod, null); };
+            $("bc-grind-part").onclick = function () {
+              var beans = ["マイルド", "ゴールデンモカ", "ロイヤルクリスタル", "カフェヨーロピアン"];
+              var picked = {};
+              show("<h2>挽く豆を選んでください</h2>" + beans.map(function (b) {
+                return '<button type="button" data-bean="' + b + '" aria-pressed="false">' + b + "</button>";
+              }).join("") +
+                '<button type="button" class="primary" id="bc-beans-ok">決定</button>' +
+                '<button type="button" id="bc-cancel">やめる</button>');
+              $("bc-cancel").onclick = close;
+              box.querySelectorAll("[data-bean]").forEach(function (b) {
+                b.onclick = function () {
+                  var on = !picked[b.dataset.bean];
+                  picked[b.dataset.bean] = on;
+                  b.setAttribute("aria-pressed", String(on));
+                  b.className = on ? "primary" : "";
+                };
+              });
+              $("bc-beans-ok").onclick = function () {
+                var sel = beans.filter(function (b) { return picked[b]; });
+                if (!sel.length) { alert("挽く豆を選んでください"); return; }
+                askGrindNumber(prod, sel);
+              };
+            };
+          };
+        }
+        function askGrindNumber(prod, partialBeans) {
             var opts = [
               { n: 1, label: "極細挽", hint: "エスプレッソマシーン／直火式" },
               { n: 3, label: "中細挽", hint: "メリタ式（1つ穴）" },
@@ -2299,10 +2372,9 @@
               return '<button type="button" class="grind" data-i="' + i + '">' + o.n + "　" + o.label + "<small>" + o.hint + "</small></button>";
             }).join("") + '<button type="button" id="bc-cancel">やめる</button>');
             box.querySelectorAll(".grind").forEach(function (b) {
-              b.onclick = function () { askReceipt(prod, opts[Number(b.dataset.i)]); };
+              b.onclick = function () { askReceipt(prod, opts[Number(b.dataset.i)], partialBeans); };
             });
             $("bc-cancel").onclick = close;
-          };
         }
         function handleJan(jan) {
           stopCam();
@@ -2997,6 +3069,8 @@
         var container = $("orders");
         container.textContent = "";
         orders.forEach(function (o) {
+          var fukuLines = o.menu.split("\n").filter(function (l) { return /^(福袋|焼き菓子)/.test(l.trim()); });
+          if (fukubukuroMode && !fukuLines.length) return;
           var card = document.createElement("article");
           card.className = "order" + (o.menu === "先聞き未実施" && o.type !== "IN" && o.type !== "TO" ? " kara" : "") + (flashIds[o.id] ? " new-arrival" : "") + (o.printed ? " printed" : "")
             + (!o.printed && kitchenMadeIds[o.id] ? " kitchen-made" : "");
@@ -3006,7 +3080,8 @@
           head.className = "order-head";
           var num = document.createElement("span");
           num.className = "order-num";
-          num.textContent = "#" + o.number;
+          var receiptMatch = o.menu.match(/【受付番号 ([A-D]\d)】/);
+          num.textContent = fukubukuroMode && receiptMatch ? receiptMatch[1] : "#" + o.number;
           head.appendChild(num);
           if (o.type === "IN" || o.type === "TO") {
             var badge = document.createElement("span");
@@ -3026,7 +3101,7 @@
 
           var menu = document.createElement("p");
           menu.className = "order-menu";
-          renderMenuText(menu, o.menu);
+          renderMenuText(menu, fukubukuroMode ? fukuLines.join("\n") : o.menu);
           if (o.menu.indexOf("【") >= 0) card.classList.add("has-opt");
           card.appendChild(menu);
 
