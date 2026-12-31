@@ -3083,7 +3083,7 @@
         var container = $("orders");
         container.textContent = "";
         orders.forEach(function (o) {
-          var fukuLines = o.menu.split("\n").filter(function (l) { return /^福袋/.test(l.trim()); });
+          var fukuLines = o.menu.split("\n").filter(function (l) { return /^福袋/.test(l.trim()) && /【(全部|一部)挽き/.test(l); });
           if (fukubukuroMode && (!fukuLines.length || o.handedRev)) return;
           var kitchenLines = o.menu.split("\n").filter(function (l) { return !/^福袋/.test(l.trim()); });
           if (kitchenMode && !kitchenLines.filter(function (l) { return l.trim(); }).length) return;
@@ -3153,11 +3153,11 @@
               return x.type === o.type && x.menu === o.menu;
             });
             prevPrinted.forEach(function (x) {
-              if (!x.handedRev && /^福袋/m.test(x.menu)) return; /* keep until handed over */
+              if (!x.handedRev && /^福袋.*【(全部|一部)挽き/m.test(x.menu)) return; /* keep until handed over */
               addTombstone(x.id);
             });
             orders = orders.filter(function (x) {
-              return !x.printed || x.id === o.id || (!x.handedRev && /^福袋/m.test(x.menu));
+              return !x.printed || x.id === o.id || (!x.handedRev && /^福袋.*【(全部|一部)挽き/m.test(x.menu));
             });
             o.printed = true;
             o.dupWarn = dup;
