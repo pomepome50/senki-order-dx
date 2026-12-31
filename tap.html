@@ -406,6 +406,9 @@
         font-weight: 800; white-space: nowrap;
       }
       .order.has-opt { border-left: 10px solid #d32f2f; }
+      /* fukubukuro display: option chips subdued, receipt chip hidden in JS */
+      body.fukubukuro .opt-chip { background: #efebe9; color: #4e342e; border: 1px solid #bcaaa4; font-weight: 700; }
+      body.fukubukuro .order.has-opt { border-left-color: #8d6e63; }
       .order-meta {
         margin: 0 0 16px; padding-top: 12px;
         border-top: 2px solid var(--line);
@@ -2818,6 +2821,7 @@
           line.split(/(【[^】]+】)/g).forEach(function (part) {
             if (!part) return;
             if (part.charAt(0) === "【") {
+              if (fukubukuroMode && part.indexOf("【受付番号") === 0) return;
               var chip = document.createElement("span");
               chip.className = "opt-chip";
               chip.textContent = part.slice(1, -1);
