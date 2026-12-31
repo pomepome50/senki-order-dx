@@ -2857,7 +2857,7 @@
           }
           var row = document.createElement("span");
           row.className = "menu-line " + menuCategory(line);
-          line.split(/(【[^】]+】)/g).forEach(function (part) {
+          line.replace(/^焼き菓子 /, "").split(/(【[^】]+】)/g).forEach(function (part) {
             if (!part) return;
             if (part.charAt(0) === "【") {
               if (fukubukuroMode && part.indexOf("【受付番号") === 0) return;
