@@ -2305,8 +2305,8 @@
           var line = head + " " + prod.name;
           if (prod.kind === "bean") line += grind
             ? (partialBeans && partialBeans.length
-              ? " 【一部挽き " + partialBeans.join("・") + " 挽き" + grind.n + " " + grind.label + "】"
-              : " 【全部挽き 挽き" + grind.n + " " + grind.label + "】")
+              ? " 【一部挽き " + partialBeans.join("・") + " 挽き" + grind.n + "番】"
+              : " 【全部挽き 挽き" + grind.n + "番】")
             : " 【挽かない】";
           if (receipt) line += " 【受付番号 " + receipt + "】";
           line += " ¥" + prod.price;
