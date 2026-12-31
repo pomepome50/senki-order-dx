@@ -2661,6 +2661,7 @@
         draft.menu.split("\n").forEach(function (line) {
           var name = line.replace(/【[^】]+】/g, "").replace(/ ×\d+$/, "").trim();
           if (!name) return;
+          if (/^(福袋|焼き菓子)/.test(name)) return; /* barcode items: no temp/size */
           var compact = name.replace(/[\s・]/g, "");
           var isDrink = DRINK_WORDS.some(function (w) { return compact.indexOf(w) >= 0; });
           var isFood = PRESETS_1.concat(PRESETS_2, PRESETS_3).indexOf(compact) >= 0 ||
