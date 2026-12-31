@@ -528,6 +528,23 @@
         background: rgba(0, 172, 193, 0.22); border-left: 8px solid #00acc1;
         padding-left: 10px; border-radius: 6px;
       }
+      .menu-line.cat-fukubukuro, body.kitchen .menu-line.cat-fukubukuro {
+        background: rgba(121,85,72,.18); border-left: 8px solid #795548;
+        padding-left: 10px; border-radius: 6px;
+      }
+      .menu-cat-head{display:block;font-size:.72em;font-weight:800;letter-spacing:.08em;color:#666;margin:6px 0 2px}
+      .menu-cat-head.fuku{border-top:3px solid #795548;padding-top:6px;color:#5d4037}
+      #barcode-btn{width:100%;min-height:56px;margin-top:10px;font-size:18px;font-weight:800;color:#fff;background:#5d4037;border:2px solid #5d4037;border-radius:6px;cursor:pointer;touch-action:manipulation}
+      #barcode-modal{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px}
+      #barcode-modal.hidden{display:none}
+      .barcode-box{background:#fff;border-radius:12px;padding:20px;width:100%;max-width:520px;max-height:92vh;overflow:auto}
+      .barcode-box h2{margin:0 0 12px;font-size:22px}
+      .barcode-box video{width:100%;border-radius:8px;background:#000}
+      .barcode-box button{display:block;width:100%;min-height:60px;margin:8px 0;font-size:19px;font-weight:800;border-radius:8px;border:2px solid var(--shr-main);background:#fff;color:var(--shr-main);cursor:pointer;touch-action:manipulation}
+      .barcode-box button.primary{background:var(--shr-main);color:#fff}
+      .barcode-box button.grind{text-align:left;padding:10px 16px}
+      .barcode-box button.grind small{display:block;font-size:14px;font-weight:600;color:#666}
+      .barcode-box input{width:100%;min-height:52px;font-size:18px;padding:8px;box-sizing:border-box;border:2px solid var(--shr-border);border-radius:8px;margin:6px 0}
       body.kitchen .menu-line {
         padding: 10px 12px; border-radius: 10px;
         border-bottom: 2px dashed var(--line);
@@ -781,6 +798,7 @@
             </button>
           </div>
           <button type="button" id="kara-btn">空伝票（先聞き未実施）</button>
+          <button type="button" id="barcode-btn">📷 福袋・焼き菓子 バーコード読み取り</button>
         </section>
 
         <!-- manual input panel removed; textarea kept hidden as internal state -->
@@ -843,6 +861,7 @@
       </main>
     </div>
 
+    <div id="barcode-modal" class="hidden" role="dialog" aria-modal="true"><div class="barcode-box" id="barcode-box"></div></div>
     <!-- sticky actions -->
     <div class="action-bar" id="bar-step1">
       <div class="inner">
@@ -2201,6 +2220,118 @@
         });
       })();
 
+      /* fukubukuro-barcode: scan JAN, bean bags ask grind 1/3/4/6.
+         Unknown JAN is registered on this device (name/price/kind)
+         until the store master is built in from price-tag photos. */
+      (function () {
+        var btn = $("barcode-btn"), modal = $("barcode-modal"), box = $("barcode-box");
+        if (!btn || !modal || !box) return;
+        var stream = null, scanning = false;
+        function master() {
+          try { return JSON.parse(localStorage.getItem("senki-barcode-products") || "{}"); } catch (e) { return {}; }
+        }
+        function saveMaster(m) { try { localStorage.setItem("senki-barcode-products", JSON.stringify(m)); } catch (e) {} }
+        function stopCam() {
+          scanning = false;
+          if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+        }
+        function close() { stopCam(); modal.classList.add("hidden"); box.innerHTML = ""; }
+        function show(html) { box.innerHTML = html; modal.classList.remove("hidden"); }
+        function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+        function addLine(prod, grind) {
+          var head = prod.kind === "yakigashi" ? "焼き菓子" : "福袋";
+          var line = head + " " + prod.name;
+          if (prod.kind === "bean") line += grind ? " 【挽き" + grind.n + " " + grind.label + "】" : " 【挽かない】";
+          line += " ¥" + prod.price;
+          insertPreset(line, false);
+          close();
+        }
+        function askGrind(prod) {
+          show("<h2>" + esc(prod.name) + "</h2><p>コーヒー豆を挽きますか？</p>" +
+            '<button type="button" class="primary" id="bc-grind-yes">挽く</button>' +
+            '<button type="button" id="bc-grind-no">挽かない</button>' +
+            '<button type="button" id="bc-cancel">やめる</button>');
+          $("bc-grind-no").onclick = function () { addLine(prod, null); };
+          $("bc-cancel").onclick = close;
+          $("bc-grind-yes").onclick = function () {
+            var opts = [
+              { n: 1, label: "極細挽", hint: "エスプレッソマシーン／直火式" },
+              { n: 3, label: "中細挽", hint: "メリタ式（1つ穴）" },
+              { n: 4, label: "中挽", hint: "カリタ式（3つ穴）／コーヒーメーカーほか" },
+              { n: 6, label: "粗挽", hint: "コーノ式／ハリオ式（円すい）ほか" }
+            ];
+            show("<h2>挽き方を選んでください</h2>" + opts.map(function (o, i) {
+              return '<button type="button" class="grind" data-i="' + i + '">' + o.n + "　" + o.label + "<small>" + o.hint + "</small></button>";
+            }).join("") + '<button type="button" id="bc-cancel">やめる</button>');
+            box.querySelectorAll(".grind").forEach(function (b) {
+              b.onclick = function () { addLine(prod, opts[Number(b.dataset.i)]); };
+            });
+            $("bc-cancel").onclick = close;
+          };
+        }
+        function handleJan(jan) {
+          stopCam();
+          var m = master(), prod = m[jan];
+          if (prod) {
+            if (prod.kind === "bean") askGrind(prod); else addLine(prod, null);
+            return;
+          }
+          show("<h2>初めてのバーコード</h2><p>JAN " + esc(jan) + "<br>商品を登録してください（この端末に保存）</p>" +
+            '<input id="bc-name" placeholder="商品名（例：コーヒー豆福袋）">' +
+            '<input id="bc-price" type="number" inputmode="numeric" placeholder="値段（円）">' +
+            '<button type="button" class="primary" data-kind="bean">コーヒー豆の福袋</button>' +
+            '<button type="button" data-kind="fukubukuro">その他の福袋</button>' +
+            '<button type="button" data-kind="yakigashi">焼き菓子</button>' +
+            '<button type="button" id="bc-cancel">やめる</button>');
+          $("bc-cancel").onclick = close;
+          box.querySelectorAll("[data-kind]").forEach(function (b) {
+            b.onclick = function () {
+              var name = $("bc-name").value.trim(), price = parseInt($("bc-price").value, 10);
+              if (!name || !price) { alert("商品名と値段を入れてください"); return; }
+              prod = { name: name, price: price, kind: b.dataset.kind };
+              m[jan] = prod; saveMaster(m);
+              if (prod.kind === "bean") askGrind(prod); else addLine(prod, null);
+            };
+          });
+        }
+        function manual() {
+          stopCam();
+          show("<h2>バーコード読み取り</h2><p>カメラで読めない場合はJANコードを入力</p>" +
+            '<input id="bc-jan" type="number" inputmode="numeric" placeholder="JANコード">' +
+            '<button type="button" class="primary" id="bc-jan-ok">この番号で進む</button>' +
+            '<button type="button" id="bc-cancel">やめる</button>');
+          $("bc-cancel").onclick = close;
+          $("bc-jan-ok").onclick = function () {
+            var v = $("bc-jan").value.trim();
+            if (v) handleJan(v);
+          };
+        }
+        btn.addEventListener("click", function () {
+          show("<h2>バーコード読み取り</h2><video id=\"bc-video\" playsinline muted></video>" +
+            '<button type="button" id="bc-manual">JANコードを手入力</button>' +
+            '<button type="button" id="bc-cancel">やめる</button>');
+          $("bc-cancel").onclick = close;
+          $("bc-manual").onclick = manual;
+          if (!("BarcodeDetector" in window) || !navigator.mediaDevices) { manual(); return; }
+          navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }).then(function (st) {
+            stream = st; scanning = true;
+            var video = $("bc-video");
+            if (!video) { stopCam(); return; }
+            video.srcObject = st; video.play();
+            var det = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"] });
+            (function tick() {
+              if (!scanning) return;
+              det.detect(video).then(function (codes) {
+                if (!scanning) return;
+                if (codes && codes.length) { playKeyBeep(); handleJan(codes[0].rawValue); return; }
+                setTimeout(tick, 200);
+              }).catch(function () { if (scanning) setTimeout(tick, 400); });
+            })();
+          }).catch(function () { manual(); });
+        });
+        modal.addEventListener("click", function (e) { if (e.target === modal) close(); });
+      })();
+
       /* ---------------- presets (mis-tap guard) ---------------- */
       function insertPreset(name, wasFocused) {
         playKeyBeep();
@@ -2305,6 +2436,11 @@
           .replace(/[０-９ＳＭＬＲｓｍｌｒ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
           .replace(/　/g, " ");
         if (!s) return null;
+        /* fukubukuro-barcode: keep name/price/grind exactly as scanned */
+        if (/^(福袋|焼き菓子)/.test(s)) {
+          var fq = s.match(/ ×(\d+)$/);
+          return { kind: "fukubukuro", text: s };
+        }
         [["ぶれんど","ブレンド"],["あめりかん","アメリカン"],["えすぷれっそ","エスプレッソ"],
          ["かふぇらて","カフェラテ"],["こーひー","コーヒー"],["まっちゃ","抹茶"],
          ["とうにゅう","豆乳"],["あいす","アイス"],["温かい","ホット"],["あたたかい","ホット"],
@@ -2473,6 +2609,7 @@
           if (cat === "cat-food") return 1;
           if (cat === "cat-cake") return 2;
           if (cat === "cat-soft") return 3;
+          if (cat === "cat-fukubukuro" || e.kind === "fukubukuro") return 5;
           return e.kind === "food" ? 1 : 4;
         }
         return merged
@@ -2549,13 +2686,25 @@
             SOFT_PATTERN.test(name.replace(/\s/g, ""))) return "cat-soft";
         if (CAKE_WORDS.some(function (w) { return name.indexOf(w) >= 0; }) &&
             !/ラテ|コーヒー|ティー/.test(name)) return "cat-cake";
+        if (/^(福袋|焼き菓子)/.test(name)) return "cat-fukubukuro";
         if (FOOD_WORDS.some(function (w) { return name.indexOf(w) >= 0; })) return "cat-food";
         return "";
       }
       function renderMenuText(el, text) {
         el.textContent = "";
-        String(text).split("\n").forEach(function (line) {
-          if (!line.trim()) return;
+        var lines = String(text).split("\n").filter(function (l) { return l.trim(); });
+        var hasFuku = lines.some(function (l) { return menuCategory(l) === "cat-fukubukuro"; });
+        var headDone = { inshoku: false, fuku: false };
+        lines.forEach(function (line) {
+          if (hasFuku) {
+            var isF = menuCategory(line) === "cat-fukubukuro";
+            if (!isF && !headDone.inshoku) {
+              var h1 = document.createElement("span"); h1.className = "menu-cat-head"; h1.textContent = "飲食"; el.appendChild(h1); headDone.inshoku = true;
+            }
+            if (isF && !headDone.fuku) {
+              var h2 = document.createElement("span"); h2.className = "menu-cat-head fuku"; h2.textContent = "福袋・焼き菓子"; el.appendChild(h2); headDone.fuku = true;
+            }
+          }
           var row = document.createElement("span");
           row.className = "menu-line " + menuCategory(line);
           line.split(/(【[^】]+】)/g).forEach(function (part) {
@@ -2652,6 +2801,11 @@
           if (qm) qty = parseInt(qm[1], 10);
           var isL = /(^|[\s・])L([\s・]|$)/.test(line);
           var plain = line.replace(/【[^】]+】/g, " ");
+          var yen = line.match(/¥([0-9,]+)/);
+          if (/^(福袋|焼き菓子)/.test(line.trim())) {
+            if (!yen) { unknown = true; return; }
+            total += parseInt(yen[1].replace(/,/g, ""), 10) * qty; return;
+          }
           var hit = null;
           for (var i = 0; i < PRICE_TABLE.length; i++) {
             if (plain.indexOf(PRICE_TABLE[i][0]) >= 0) { hit = PRICE_TABLE[i]; break; }
