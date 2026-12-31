@@ -403,7 +403,7 @@
       .opt-chip {
         display: block; width: fit-content; padding: 1px 10px; margin: 4px 0;
         background: #d32f2f; color: #fff; border-radius: 999px;
-        font-weight: 800; white-space: normal; word-break: break-word;
+        font-weight: 800; white-space: pre-line; word-break: break-word;
         max-width: 100%; box-sizing: border-box; vertical-align: middle;
       }
       .order.has-opt { border-left: 10px solid #d32f2f; }
@@ -2825,7 +2825,7 @@
               if (fukubukuroMode && part.indexOf("【受付番号") === 0) return;
               var chip = document.createElement("span");
               chip.className = "opt-chip";
-              chip.textContent = part.slice(1, -1);
+              chip.textContent = part.slice(1, -1).replace(/^一部挽き (.+) (挽き\d+番)$/, function (m, beans, g) { return "一部挽き\n" + beans.split("・").map(function (b) { return "・" + b; }).join("\n") + "\n" + g; });
               row.appendChild(chip);
             } else {
               row.appendChild(document.createTextNode(part));
