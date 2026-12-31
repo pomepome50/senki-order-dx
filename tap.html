@@ -3069,7 +3069,7 @@
         var container = $("orders");
         container.textContent = "";
         orders.forEach(function (o) {
-          var fukuLines = o.menu.split("\n").filter(function (l) { return /^(福袋|焼き菓子)/.test(l.trim()); });
+          var fukuLines = o.menu.split("\n").filter(function (l) { return /^福袋/.test(l.trim()); });
           if (fukubukuroMode && !fukuLines.length) return;
           var card = document.createElement("article");
           card.className = "order" + (o.menu === "先聞き未実施" && o.type !== "IN" && o.type !== "TO" ? " kara" : "") + (flashIds[o.id] ? " new-arrival" : "") + (o.printed ? " printed" : "")
