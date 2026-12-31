@@ -3075,6 +3075,8 @@
         orders.forEach(function (o) {
           var fukuLines = o.menu.split("\n").filter(function (l) { return /^福袋/.test(l.trim()); });
           if (fukubukuroMode && !fukuLines.length) return;
+          var kitchenLines = o.menu.split("\n").filter(function (l) { return !/^福袋/.test(l.trim()); });
+          if (kitchenMode && !kitchenLines.filter(function (l) { return l.trim(); }).length) return;
           var card = document.createElement("article");
           card.className = "order" + (o.menu === "先聞き未実施" && o.type !== "IN" && o.type !== "TO" ? " kara" : "") + (flashIds[o.id] ? " new-arrival" : "") + (o.printed ? " printed" : "")
             + (!o.printed && kitchenMadeIds[o.id] ? " kitchen-made" : "");
@@ -3105,7 +3107,7 @@
 
           var menu = document.createElement("p");
           menu.className = "order-menu";
-          renderMenuText(menu, fukubukuroMode ? fukuLines.join("\n") : o.menu);
+          renderMenuText(menu, fukubukuroMode ? fukuLines.join("\n") : kitchenMode ? kitchenLines.join("\n") : o.menu);
           if (o.menu.indexOf("【") >= 0) card.classList.add("has-opt");
           card.appendChild(menu);
 
