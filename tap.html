@@ -2462,11 +2462,17 @@
             if (!video) { stopCam(); return; }
             video.srcObject = st; video.play();
             var det = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e"] });
+            var lastJan = null;
             (function tick() {
               if (!scanning) return;
               det.detect(video).then(function (codes) {
                 if (!scanning) return;
-                if (codes && codes.length) { playKeyBeep(); handleJan(codes[0].rawValue); return; }
+                if (codes && codes.length) {
+                  var jan = codes[0].rawValue;
+                  /* require the same JAN twice in a row (misread guard) */
+                  if (jan === lastJan) { playKeyBeep(); handleJan(jan); return; }
+                  lastJan = jan;
+                } else lastJan = null;
                 setTimeout(tick, 200);
               }).catch(function () { if (scanning) setTimeout(tick, 400); });
             })();
