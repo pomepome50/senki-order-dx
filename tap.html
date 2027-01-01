@@ -1199,8 +1199,12 @@
             playFukubukuroSound();
           }
         } else if (isKitchenDisplay()) {
-          if (soundOn) playBuzzer(false);
-          if (navigator.vibrate) {
+          /* Fukubukuro lines are hidden in kitchen, so fukubukuro-only orders stay silent. */
+          var hasKitchenLine = arrived.some(function (o) {
+            return (o.menu || "").split("\n").some(function (l) { return l.trim() && !/^福袋/.test(l.trim()); });
+          });
+          if (soundOn && hasKitchenLine) playBuzzer(false);
+          if (hasKitchenLine && navigator.vibrate) {
             try { navigator.vibrate([250, 120, 250, 120, 250]); } catch (e) { /* noop */ }
           }
         } else if (view === "list") {
