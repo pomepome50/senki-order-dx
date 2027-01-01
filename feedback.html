@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>先聞きオーダーDX 1日目 みんなの声</title>
+<style>
+  body{font-family:"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;background:#f8f7f5;color:#23221f;margin:0;padding:16px}
+  .card{max-width:640px;margin:0 auto;background:#fff;border:1px solid #d6d3d0;border-radius:8px;padding:20px}
+  h1{font-size:22px;color:#0077c7;margin:0 0 4px}
+  .sub{color:#666;font-size:14px;margin-bottom:16px}
+  label{display:block;font-weight:800;margin:16px 0 6px}
+  textarea{width:100%;box-sizing:border-box;min-height:84px;padding:10px;font-size:16px;border:2px solid #d6d3d0;border-radius:6px}
+  button{width:100%;min-height:60px;margin-top:20px;font-size:19px;font-weight:800;color:#fff;background:#0077c7;border:none;border-radius:6px;cursor:pointer}
+  button:disabled{background:#999}
+  #done{display:none;text-align:center;padding:32px 0;font-size:20px;font-weight:800;color:#0077c7}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>先聞きオーダーDX</h1>
+  <div class="sub">1日目 みんなの声（名前はいりません）</div>
+  <form id="f">
+    <label>よかった点</label>
+    <textarea id="good" placeholder="自由にどうぞ"></textarea>
+    <label>困った点</label>
+    <textarea id="bad" placeholder="自由にどうぞ"></textarea>
+    <label>改善してほしいこと</label>
+    <textarea id="fix" placeholder="自由にどうぞ"></textarea>
+    <label>その他</label>
+    <textarea id="other" placeholder="自由にどうぞ"></textarea>
+    <button type="submit" id="send">送信する</button>
+  </form>
+  <div id="done">ありがとうございました！</div>
+</div>
+<script>
+document.getElementById("f").addEventListener("submit", function (e) {
+  e.preventDefault();
+  var btn = document.getElementById("send");
+  btn.disabled = true;
+  var data = {
+    good: document.getElementById("good").value,
+    bad: document.getElementById("bad").value,
+    fix: document.getElementById("fix").value,
+    other: document.getElementById("other").value,
+    at: new Date().toISOString()
+  };
+  fetch("https://senki-order-dx-default-rtdb.asia-southeast1.firebasedatabase.app/rooms/feedback20270101.json", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data)
+  }).then(function (r) {
+    if (!r.ok) throw new Error(r.status);
+    document.getElementById("f").style.display = "none";
+    document.getElementById("done").style.display = "block";
+  }).catch(function () {
+    btn.disabled = false;
+    alert("送信できませんでした。電波を確認してもう一度お願いします");
+  });
+});
+</script>
+</body>
+</html>
