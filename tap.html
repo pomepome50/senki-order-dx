@@ -1342,6 +1342,43 @@
         return SYNC_DB + "/rooms/" + room + ".json";
       }
 
+      /* senki-stats-v1: registration-to-completion timing records.
+         Written to rooms/<room>stats/<orderId> when ✓完了 is pressed,
+         fully separate from the sync payload/merge. Order ids are
+         "<registeredAtMs>-<number>", so the registration time is the
+         id prefix. Keyed by order id: repeat presses overwrite the
+         same record (戻す → re-complete keeps the latest done time).
+         Fire-and-forget; failures never block completion. */
+      function recordStats(order) {
+        if (autoDemoMode || !order) return;
+        try {
+          var reg = parseInt(String(order.id).split("-")[0], 10);
+          var done = Date.now();
+          if (!(reg > 1000000000000) || reg > done) return;
+          var lines = String(order.menu || "").split("\n").filter(function (l) { return l.trim(); });
+          var qty = 0;
+          lines.forEach(function (l) {
+            var m = l.match(/[×x](\d+)\s*$/);
+            qty += m ? Math.max(1, parseInt(m[1], 10) || 1) : 1;
+          });
+          var est = null;
+          try { est = estimatePrice(String(order.menu || "").trim()); } catch (e) { est = null; }
+          var rec = {
+            reg: reg,
+            done: done,
+            dur: done - reg,
+            number: order.number,
+            items: lines.length,
+            qty: qty,
+            inTo: order.type === "IN" ? "IN" : order.type === "TO" ? "TO" : "KARA",
+            price: est ? est.total : null,
+            menu: String(order.menu || "")
+          };
+          fetch(SYNC_DB + "/rooms/" + room + "stats/" + encodeURIComponent(order.id) + ".json",
+            { method: "PUT", body: JSON.stringify(rec) }).catch(function () {});
+        } catch (e) { /* stats must never break completion */ }
+      }
+
       function setSyncStatus(state) {
         var dot = $("sync-dot");
         var text = $("sync-text");
@@ -3232,6 +3269,7 @@
             o.printed = true;
             o.dupWarn = dup;
             o.printedRev = Math.max(Date.now(), (Math.floor(Number(o.printedRev)) || 0) + 1);
+            recordStats(o); /* senki-stats-v1 */
             renderList();
             publish();
             toast(dup
