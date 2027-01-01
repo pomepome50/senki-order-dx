@@ -1194,7 +1194,10 @@
            here (own entries are already in the list / echoes are
            ignored), so registering here never double-sounds. */
         if (typeof fukubukuroMode !== "undefined" && fukubukuroMode) {
-          playFukubukuroSound();
+          /* Only grind-bean fukubukuro orders show here, so only those sound. */
+          if (arrived.some(function (o) { return /^福袋.*【(全部|一部)挽き/m.test(o.menu || ""); })) {
+            playFukubukuroSound();
+          }
         } else if (isKitchenDisplay()) {
           if (soundOn) playBuzzer(false);
           if (navigator.vibrate) {
