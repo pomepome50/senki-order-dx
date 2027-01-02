@@ -502,6 +502,12 @@
       body.fukubukuro .btn-handed { min-height: 64px; font-size: 24px; font-weight: 900;
         background: #5d4037; color: #fff; border: none; border-radius: 8px; }
       #fukubukuro-toggle[aria-pressed="true"] { background: #5d4037; color: #fff; }
+      #voice-toggle { display: none; } /* senki-voice-v1: kitchen display only */
+      body.kitchen #voice-toggle { display: inline-block; }
+      #voice-toggle[aria-pressed="true"] { background: #2e7d32; color: #fff; border-color: #2e7d32; }
+      #voice-flash { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+        background: rgba(27, 94, 32, 0.94); color: #fff; font-size: 20px; font-weight: 700;
+        padding: 12px 22px; border-radius: 999px; z-index: 60; pointer-events: none; }
       #kitchen-toggle[aria-pressed="true"] {
         background: var(--accent); border-color: var(--accent); color: var(--accent-ink);
       }
@@ -797,6 +803,7 @@
         <button type="button" id="sound-test">音テスト</button>
         <button type="button" id="kitchen-toggle" aria-pressed="false">キッチン表示</button>
         <button type="button" id="fukubukuro-toggle" aria-pressed="false">福袋表示</button>
+        <button type="button" id="voice-toggle" aria-pressed="false">🎤 提供検知</button> <!-- senki-voice-v1 -->
         <p class="sound-note" id="sound-note"></p>
       </div>
 
@@ -906,7 +913,8 @@
       </div>
     </div>
 
-    <div class="toast" id="toast" role="status" aria-live="polite">
+    <div id="voice-flash" class="hidden" aria-live="polite"></div> <!-- senki-voice-v1 -->
+      <div class="toast" id="toast" role="status" aria-live="polite">
       <span id="toast-text"></span>
       <button type="button" id="toast-action" class="hidden"></button>
     </div>
@@ -1942,6 +1950,7 @@
           renderFukubukuroToggle();
         }
         renderKitchenToggle();
+        if (typeof voiceSyncState === "function") voiceSyncState(); /* senki-voice-v1 */
         renderList();
         if (kitchenMode) showView("list");
       });
@@ -1968,6 +1977,287 @@
         if (fukubukuroMode) showView("list");
       });
       renderFukubukuroToggle();
+
+      /* senki-voice-v1: trial — detect the serving call-out
+         (「店内でブレンドをお待ちのお客様ー」「ブレンドのお客様ー」)
+         on the kitchen tablet microphone and record the serving time,
+         so registration-to-serving time can be measured without staff
+         tapping anything. False-positive guard: an utterance counts
+         only when it contains 「お客様」 AND a menu item name, and the
+         item (plus IN/TO when spoken) matches a known order. Kitchen
+         chatter is full of item names but rarely says 「お客様」.
+         Candidates are orders this tablet has seen (kept in
+         localStorage), because by serving time an order is usually
+         ✓完了 and may already be gone from the list; the record is
+         PATCHed to rooms/<room>stats/<orderId> as teikyo/teikyoDur/
+         voiceText, coexisting with senki-stats-v1 / senki-kaikei-v1.
+         No audio is stored, only the detected transcript. */
+      var VOICE_ITEMS = [
+        /* [canonical name, spoken aliases, menu-text aliases] */
+        ["プレミアムアイスラテ", ["プレミアムアイスラテ", "プレミアムアイスカフェラテ"], ["プレミアムアイスラテ"]],
+        ["カフェインレスアイスハニーカフェオレ", ["カフェインレスアイスハニーカフェオレ"], ["カフェインレスアイスハニーカフェオレ"]],
+        ["アイスルイボスティー", ["アイスルイボスティー"], ["アイスルイボスティー"]],
+        ["ルイボスティー", ["ルイボスティー"], ["ルイボスティー"]],
+        ["りんごロイヤル", ["りんごロイヤル", "りんご香るロイヤルミルクティー"], ["りんごロイヤル"]],
+        ["ロイヤルミルクティー", ["ロイヤルミルクティー"], ["ロイヤルミルクティー"]],
+        ["タピオカロイヤル", ["タピオカロイヤル", "タピオカロイヤルミルクティー"], ["タピオカロイヤル"]],
+        ["タピオカ黒糖", ["タピオカ黒糖", "タピオカ黒糖ミルク"], ["タピオカ黒糖"]],
+        ["カフェインレスコーヒー", ["カフェインレスコーヒー"], ["カフェインレスコーヒー"]],
+        ["カフェインレス豆乳ラテ", ["カフェインレス豆乳ラテ"], ["カフェインレス豆乳ラテ"]],
+        ["カフェインレスラテ", ["カフェインレスラテ"], ["カフェインレスラテ"]],
+        ["抹茶豆乳ラテ", ["抹茶豆乳ラテ"], ["抹茶豆乳ラテ"]],
+        ["ハニーカフェオレ", ["ハニーカフェオレ"], ["ハニーカフェオレ"]],
+        ["アーモンドラテ", ["アーモンドラテ"], ["アーモンドラテ"]],
+        ["黒糖ラテ", ["黒糖ラテ", "沖縄黒糖ラテ"], ["黒糖ラテ"]],
+        ["抹茶ラテ", ["抹茶ラテ"], ["抹茶ラテ"]],
+        ["豆乳ラテ", ["豆乳ラテ"], ["豆乳ラテ"]],
+        ["アイスラテ", ["アイスラテ", "アイスカフェラテ"], ["アイスラテ"]],
+        ["カフェモカ", ["カフェモカ"], ["カフェモカ"]],
+        ["ラテ", ["カフェラテ", "ラテ"], ["ラテ"]],
+        ["アイスコーヒー", ["アイスコーヒー"], ["アイス"]],
+        ["ブレンド", ["ブレンド"], ["ブレンド"]],
+        ["アメリカン", ["アメリカン"], ["アメリカン"]],
+        ["エスプレッソ", ["エスプレッソ"], ["エスプレッソ"]],
+        ["ココア", ["ココア"], ["ココア"]],
+        ["アイスティー", ["アイスティー"], ["アイスティー"]],
+        ["豆乳ティー", ["豆乳ティー"], ["豆乳ティー"]],
+        ["ティー", ["ティー"], ["ティー"]],
+        ["みかんジュース", ["みかんジュース", "温州みかんジュース"], ["みかんジュース"]],
+        ["りんごジュース", ["りんごジュース", "国産りんごジュース"], ["りんごジュース"]],
+        ["バナナシェイク", ["バナナシェイク"], ["バナナシェイク"]],
+        ["ミルクシェイク", ["ミルクシェイク"], ["ミルクシェイク"]],
+        ["コーヒーシェイク", ["コーヒーシェイク"], ["コーヒーシェイク"]],
+        ["チーズAサンド", ["チーズAサンド", "チーズエーサンド"], ["チーズAサンド"]],
+        ["カマンBサンド", ["カマンBサンド", "カマンビーサンド"], ["カマンBサンド"]],
+        ["Aサンド", ["Aサンド", "エーサンド"], ["Aサンド"]],
+        ["Bサンド", ["Bサンド", "ビーサンド"], ["Bサンド"]],
+        ["ローストビーフ", ["ローストビーフ"], ["ローストビーフ"]],
+        ["ロングジャーマン", ["ロングジャーマン"], ["ロングジャーマン"]],
+        ["ジャーマン", ["ジャーマン"], ["ジャーマン"]],
+        ["ロングレタス", ["ロングレタス"], ["ロングレタス"]],
+        ["レタスドッグ", ["レタスドッグ"], ["レタスドッグ"]],
+        ["ツナチェダー", ["ツナチェダー"], ["ツナチェダー"]],
+        ["カルツォーネ", ["カルツォーネ"], ["カルツォーネ"]],
+        ["大豆のミート", ["大豆のミート"], ["大豆のミート"]],
+        ["チーズトースト", ["チーズトースト"], ["チーズトースト"]],
+        ["トースト", ["トースト"], ["トースト"]],
+        ["フレンチバナナ", ["フレンチバナナ"], ["フレンチバナナ"]],
+        ["フレンチハニー", ["フレンチハニー"], ["フレンチハニー"]],
+        ["ドバイチョコ", ["ドバイチョコ"], ["ドバイチョコ"]],
+        ["キャラメル", ["キャラメル"], ["キャラメル"]],
+        ["チーズケーキ", ["チーズケーキ"], ["チーズケーキ"]],
+        ["モンブラン", ["モンブラン"], ["モンブラン"]],
+        ["かぼちゃのタルト", ["かぼちゃのタルト"], ["かぼちゃのタルト"]],
+        ["ミルクレープ", ["ミルクレープ"], ["ミルクレープ"]],
+        ["コーンソフト", ["コーンソフト"], ["コーンソフト"]],
+        ["カップソフト", ["カップソフト"], ["カップソフト"]],
+        ["コーンチョコ", ["コーンチョコ"], ["コーンチョコ"]],
+        ["カップチョコ", ["カップチョコ"], ["カップチョコ"]],
+        ["コーン黒糖", ["コーン黒糖"], ["コーン黒糖"]],
+        ["カップ黒糖", ["カップ黒糖"], ["カップ黒糖"]],
+        ["コーン抹茶", ["コーン抹茶"], ["コーン抹茶"]],
+        ["カップ抹茶", ["カップ抹茶"], ["カップ抹茶"]],
+        ["コーンマロン", ["コーンマロン"], ["コーンマロン"]],
+        ["カップマロン", ["カップマロン"], ["カップマロン"]],
+        ["福袋", ["福袋"], ["福袋"]]
+      ];
+      /* Parse a serving call-out. Returns null unless the utterance
+         contains 「お客様」 and at least one menu item. Longest item
+         names win so アイスラテ does not also count as ラテ. */
+      function voiceParse(text) {
+        var t = String(text || "").replace(/\s+/g, "");
+        if (t.indexOf("お客様") < 0 && t.indexOf("お客さま") < 0) return null;
+        var inTo = null;
+        if (t.indexOf("テイクアウト") >= 0 || t.indexOf("持ち帰り") >= 0 || t.indexOf("お持ち帰り") >= 0) inTo = "TO";
+        else if (t.indexOf("店内") >= 0) inTo = "IN";
+        var rest = t;
+        var items = [];
+        VOICE_ITEMS.forEach(function (entry) {
+          var hit = null;
+          entry[1].forEach(function (alias) {
+            if (!hit && rest.indexOf(alias) >= 0) hit = alias;
+          });
+          if (hit) {
+            items.push(entry[0]);
+            rest = rest.split(hit).join("　");
+          }
+        });
+        if (!items.length) return null;
+        return { inTo: inTo, items: items, text: String(text || "") };
+      }
+      function voiceMenuHas(menu, canonical) {
+        /* Strip longer item names first so ラテ does not match an
+           アイスラテ line and ティー does not match アイスティー. */
+        var rest = String(menu || "");
+        var target = null;
+        VOICE_ITEMS.forEach(function (entry) {
+          if (entry[0] === canonical) { target = entry; return; }
+          entry[2].forEach(function (alias) {
+            if (alias.length > canonical.length) rest = rest.split(alias).join("　");
+          });
+        });
+        if (!target) return false;
+        return target[2].some(function (alias) { return rest.indexOf(alias) >= 0; });
+      }
+      /* Pick the oldest not-yet-served candidate matching IN/TO (when
+         spoken) and at least one spoken item; more matched items wins
+         over age. Candidates: {id, reg, type, menu, teikyo}. */
+      function voiceMatchOrder(parsed, candidates) {
+        if (!parsed || !candidates) return null;
+        var best = null;
+        var bestScore = 0;
+        candidates.forEach(function (c) {
+          if (!c || c.teikyo) return;
+          if (parsed.inTo && c.type !== parsed.inTo) return;
+          var score = 0;
+          parsed.items.forEach(function (item) {
+            if (voiceMenuHas(c.menu, item)) score++;
+          });
+          if (!score) return;
+          if (score > bestScore || (score === bestScore && best && c.reg < best.reg)) {
+            best = c;
+            bestScore = score;
+          }
+        });
+        return best;
+      }
+
+      var voiceOn = false;
+      try { voiceOn = localStorage.getItem("senki-voice-v1") === "1"; } catch (e) {}
+      var voiceRec = null;
+      var voiceRunning = false;
+      var voiceDenied = false;
+      var voiceLastDetectAt = 0;
+      var voiceFlashTimer = null;
+      var voiceSeen = {};
+      try {
+        voiceSeen = JSON.parse(localStorage.getItem("senki-voice-seen-v1") || "{}") || {};
+        var voiceCutoff = Date.now() - 12 * 60 * 60 * 1000;
+        Object.keys(voiceSeen).forEach(function (id) {
+          if (!(Number(voiceSeen[id] && voiceSeen[id].reg) > voiceCutoff)) delete voiceSeen[id];
+        });
+      } catch (e) { voiceSeen = {}; }
+      function saveVoiceSeen() {
+        try { localStorage.setItem("senki-voice-seen-v1", JSON.stringify(voiceSeen)); } catch (e) {}
+      }
+      /* Remember every order this tablet sees, so serving detection
+         can still match orders already ✓完了 and removed. */
+      function voiceRememberOrders() {
+        if (!voiceSeen) return; /* renderList may run before init */
+        var changed = false;
+        orders.forEach(function (o) {
+          if (!o || !o.id || voiceSeen[o.id]) return;
+          var reg = parseInt(String(o.id).split("-")[0], 10);
+          if (!(reg > 1000000000000)) return;
+          voiceSeen[o.id] = { id: o.id, reg: reg, type: o.type, menu: String(o.menu || ""), teikyo: 0 };
+          changed = true;
+        });
+        if (changed) saveVoiceSeen();
+      }
+      function voiceFlash(message) {
+        var el = $("voice-flash");
+        if (!el) return;
+        el.textContent = message;
+        el.classList.remove("hidden");
+        if (voiceFlashTimer) clearTimeout(voiceFlashTimer);
+        voiceFlashTimer = setTimeout(function () { el.classList.add("hidden"); }, 5000);
+      }
+      function voiceClock(ms) {
+        var d = new Date(ms);
+        function pad(n) { return (n < 10 ? "0" : "") + n; }
+        return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+      }
+      function voiceHandleUtterance(text) {
+        var now = Date.now();
+        if (now - voiceLastDetectAt < 10000) return; /* cooldown */
+        var parsed = voiceParse(text);
+        if (!parsed) return;
+        voiceRememberOrders();
+        var candidates = Object.keys(voiceSeen).map(function (id) { return voiceSeen[id]; });
+        var order = voiceMatchOrder(parsed, candidates);
+        if (!order) return;
+        voiceLastDetectAt = now;
+        order.teikyo = now;
+        saveVoiceSeen();
+        if (!autoDemoMode) {
+          fetch(SYNC_DB + "/rooms/" + room + "stats/" + encodeURIComponent(order.id) + ".json",
+            { method: "PATCH", body: JSON.stringify({
+              teikyo: now,
+              teikyoDur: now - order.reg,
+              voiceText: parsed.text
+            }) }).catch(function () {});
+        }
+        voiceFlash("🎤 提供検知 " + voiceClock(now) + " " + parsed.items.join("・"));
+      }
+      function renderVoiceToggle() {
+        var btn = $("voice-toggle");
+        if (!btn) return;
+        var Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!Rec) {
+          btn.disabled = true;
+          btn.textContent = "🎤 提供検知（非対応）";
+          return;
+        }
+        btn.setAttribute("aria-pressed", String(voiceOn));
+        btn.textContent = voiceOn
+          ? (voiceDenied ? "🎤 提供検知：マイク許可が必要" : voiceRunning ? "🎤 提供検知：ON（認識中）" : "🎤 提供検知：ON")
+          : "🎤 提供検知";
+      }
+      function voiceShouldRun() {
+        return voiceOn && kitchenMode && !voiceDenied;
+      }
+      function voiceStart() {
+        if (!voiceShouldRun() || voiceRunning) { renderVoiceToggle(); return; }
+        var Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!Rec) { renderVoiceToggle(); return; }
+        if (!voiceRec) {
+          voiceRec = new Rec();
+          voiceRec.lang = "ja-JP";
+          voiceRec.continuous = true;
+          voiceRec.interimResults = true;
+          voiceRec.onresult = function (event) {
+            for (var i = event.resultIndex; i < event.results.length; i++) {
+              if (event.results[i].isFinal) {
+                voiceHandleUtterance(event.results[i][0].transcript);
+              }
+            }
+          };
+          voiceRec.onerror = function (event) {
+            if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+              voiceDenied = true;
+            }
+          };
+          voiceRec.onend = function () {
+            voiceRunning = false;
+            renderVoiceToggle();
+            if (voiceShouldRun()) setTimeout(voiceStart, 600);
+          };
+        }
+        try {
+          voiceRec.start();
+          voiceRunning = true;
+        } catch (e) { /* already started */ }
+        renderVoiceToggle();
+      }
+      function voiceStop() {
+        if (voiceRec && voiceRunning) {
+          try { voiceRec.stop(); } catch (e) {}
+        }
+        voiceRunning = false;
+        renderVoiceToggle();
+      }
+      function voiceSyncState() {
+        if (voiceShouldRun()) voiceStart();
+        else voiceStop();
+        renderVoiceToggle();
+      }
+      $("voice-toggle").addEventListener("click", function () {
+        voiceOn = !voiceOn;
+        voiceDenied = false;
+        try { localStorage.setItem("senki-voice-v1", voiceOn ? "1" : "0"); } catch (e) {}
+        voiceSyncState();
+      });
+      voiceSyncState();
 
       /* Kitchen-only "made" marks (red diagonal slash), toggled by
          long-pressing an order card in kitchen display. Kept in this
@@ -3236,6 +3526,7 @@
         $("empty").classList.toggle("hidden", orders.length !== 0);
 
         pruneKitchenMade();
+        voiceRememberOrders(); /* senki-voice-v1 */
         var container = $("orders");
         container.textContent = "";
         orders.forEach(function (o) {
