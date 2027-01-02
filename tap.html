@@ -418,7 +418,7 @@
       .order-meta .pair { white-space: nowrap; }
       .order-meta .label { color: var(--ink-2); }
       .order-meta .sep { color: var(--ink-2); margin: 0 6px; }
-      .order-actions { display: grid; grid-template-columns: 1fr 1fr 1.7fr; gap: 10px; }
+      .order-actions { display: grid; grid-template-columns: 1.5fr 1.5fr 0.65fr 0.65fr; gap: 8px; } /* senki-kaikei-v1 */
       .order-actions.printed-actions { grid-template-columns: 1fr 1.7fr; }
       .order-actions button {
         padding: 14px 6px; min-height: 58px;
@@ -426,6 +426,16 @@
         background: var(--surface); border: 2px solid var(--line); border-radius: var(--radius);
       }
       .order-actions button.del { color: var(--danger); }
+      /* senki-kaikei-v1: today's checkout-timing measurement button */
+      .order-actions button.small { font-size: 14px; padding: 14px 2px; }
+      .order-actions button.btn-kaikei {
+        font-size: 19px; font-weight: 800;
+        background: #ef6c00; color: #fff; border: none;
+      }
+      .order-actions button.btn-kaikei.started {
+        background: #fff3e0; color: #e65100; border: 2px solid #ef6c00;
+        font-size: 15px;
+      }
       .order-actions button.btn-done {
         padding: 14px 6px; min-height: 58px;
         font-size: 20px; font-weight: 800;
@@ -1342,6 +1352,40 @@
         return SYNC_DB + "/rooms/" + room + ".json";
       }
 
+      /* senki-kaikei-v1: checkout-start timing (2027-01-02 measurement
+         only, easy to remove). Kept OUT of the sync payload: the start
+         time lives in this device's localStorage (button state) and is
+         pre-written to rooms/<room>stats/<orderId> via PATCH, so even
+         if ✓完了 is pressed on another device the kaikeiStart record
+         survives. First press wins; repeat presses never overwrite. */
+      var kaikeiStarts = {};
+      try {
+        kaikeiStarts = JSON.parse(localStorage.getItem("senki-kaikei-v1") || "{}") || {};
+        var kaikeiCutoff = Date.now() - 24 * 60 * 60 * 1000;
+        Object.keys(kaikeiStarts).forEach(function (id) {
+          if (!(Number(kaikeiStarts[id]) > kaikeiCutoff)) delete kaikeiStarts[id];
+        });
+      } catch (e) { kaikeiStarts = {}; }
+      function saveKaikeiStarts() {
+        try { localStorage.setItem("senki-kaikei-v1", JSON.stringify(kaikeiStarts)); } catch (e) {}
+      }
+      function startKaikei(order) {
+        if (!order || kaikeiStarts[order.id]) return; /* first press wins */
+        kaikeiStarts[order.id] = Date.now();
+        saveKaikeiStarts();
+        if (!autoDemoMode) {
+          fetch(SYNC_DB + "/rooms/" + room + "stats/" + encodeURIComponent(order.id) + ".json",
+            { method: "PATCH", body: JSON.stringify({ kaikeiStart: kaikeiStarts[order.id] }) })
+            .catch(function () {});
+        }
+        renderList();
+      }
+      function kaikeiLabel(ms) {
+        var d = new Date(ms);
+        function pad(n) { return (n < 10 ? "0" : "") + n; }
+        return "会計中 " + pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+      }
+
       /* senki-stats-v1: registration-to-completion timing records.
          Written to rooms/<room>stats/<orderId> when ✓完了 is pressed,
          fully separate from the sync payload/merge. Order ids are
@@ -1374,8 +1418,13 @@
             price: est ? est.total : null,
             menu: String(order.menu || "")
           };
+          var ks = Number(kaikeiStarts[order.id]) || 0; /* senki-kaikei-v1 */
+          if (ks > 1000000000000 && ks <= done) {
+            rec.kaikeiStart = ks;
+            rec.kaikeiDur = done - ks;
+          }
           fetch(SYNC_DB + "/rooms/" + room + "stats/" + encodeURIComponent(order.id) + ".json",
-            { method: "PUT", body: JSON.stringify(rec) }).catch(function () {});
+            { method: "PATCH", body: JSON.stringify(rec) }).catch(function () {});
         } catch (e) { /* stats must never break completion */ }
       }
 
@@ -3233,11 +3282,12 @@
           actions.className = "order-actions" + (o.printed ? " printed-actions" : "");
           var editBtn = document.createElement("button");
           editBtn.type = "button";
+          editBtn.className = "small"; /* senki-kaikei-v1 */
           editBtn.textContent = "編集";
           editBtn.addEventListener("click", function () { startEdit(o); });
           var delBtn = document.createElement("button");
           delBtn.type = "button";
-          delBtn.className = "del";
+          delBtn.className = "del small"; /* senki-kaikei-v1 */
           delBtn.textContent = "削除";
           delBtn.addEventListener("click", function () { removeOrder(o, "削除"); });
           var doneBtn = document.createElement("button");
@@ -3288,10 +3338,20 @@
               toast((receiptMatch ? receiptMatch[1] : "#" + o.number) + " を受け渡し済にしました");
             });
             actions.appendChild(handedBtn);
-          } else {
-            if (!o.printed) actions.appendChild(editBtn);
+          } else if (o.printed) {
             actions.appendChild(delBtn);
             actions.appendChild(doneBtn);
+          } else {
+            var kaikeiBtn = document.createElement("button"); /* senki-kaikei-v1 */
+            kaikeiBtn.type = "button";
+            var kaikeiAt = Number(kaikeiStarts[o.id]) || 0;
+            kaikeiBtn.className = "btn-kaikei" + (kaikeiAt ? " started" : "");
+            kaikeiBtn.textContent = kaikeiAt ? kaikeiLabel(kaikeiAt) : "会計開始";
+            kaikeiBtn.addEventListener("click", function () { startKaikei(o); });
+            actions.appendChild(kaikeiBtn);
+            actions.appendChild(doneBtn);
+            actions.appendChild(editBtn);
+            actions.appendChild(delBtn);
           }
           card.appendChild(actions);
 
