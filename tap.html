@@ -2003,7 +2003,14 @@
          Every final utterance is also logged to
          rooms/<room>voicelog/<at> {at, text, detected} for today's
          tuning only — that includes unrelated chatter, so delete
-         the voicelog node after tuning. */
+         the voicelog node after tuning.
+         senki-voice-v3 (2027-01-02 evening): production run
+         detected 25 call-outs but matched hours-old candidates
+         (serving times up to 187 min). Matching is now limited
+         to orders registered within 30 minutes, candidate
+         retention cut from 12h to 1h, and misheard aliases from
+         the field log added (アイシティ=アイスティー,
+         フレンド=ブレンド, ロイヤル, generic コーヒー, etc.). */
       var VOICE_ITEMS = [
         /* [canonical name, spoken aliases, menu-text aliases] */
         ["プレミアムアイスラテ", ["プレミアムアイスラテ", "プレミアムアイスカフェラテ"], ["プレミアムアイスラテ"]],
@@ -2011,9 +2018,9 @@
         ["アイスルイボスティー", ["アイスルイボスティー"], ["アイスルイボスティー"]],
         ["ルイボスティー", ["ルイボスティー"], ["ルイボスティー"]],
         ["りんごロイヤル", ["りんごロイヤル", "りんご香るロイヤルミルクティー"], ["りんごロイヤル"]],
-        ["ロイヤルミルクティー", ["ロイヤルミルクティー", "ミルクティー"], ["ロイヤルミルクティー"]],
+        ["ロイヤルミルクティー", ["ロイヤルミルクティー", "ミルクティー", "ロイヤル"], ["ロイヤルミルクティー"]],
         ["タピオカロイヤル", ["タピオカロイヤル", "タピオカロイヤルミルクティー"], ["タピオカロイヤル"]],
-        ["タピオカ黒糖", ["タピオカ黒糖", "タピオカ黒糖ミルク"], ["タピオカ黒糖"]],
+        ["タピオカ黒糖", ["タピオカ黒糖", "タピオカ黒糖ミルク", "タピオカの黒糖ミルク", "タピオカ"], ["タピオカ黒糖"]],
         ["カフェインレスコーヒー", ["カフェインレスコーヒー"], ["カフェインレスコーヒー"]],
         ["カフェインレス豆乳ラテ", ["カフェインレス豆乳ラテ"], ["カフェインレス豆乳ラテ"]],
         ["カフェインレスラテ", ["カフェインレスラテ"], ["カフェインレスラテ"]],
@@ -2027,11 +2034,12 @@
         ["カフェモカ", ["カフェモカ", "モカ"], ["カフェモカ"]],
         ["ラテ", ["ホットカフェラテ", "ホットラテ", "カフェラテ", "ラテ"], ["ラテ"]],
         ["アイスコーヒー", ["アイスコーヒー", "アイス珈琲", "アイスコーヒ"], ["アイス"]],
-        ["ブレンド", ["ブレンドコーヒー", "ブレンド珈琲", "ブレンド", "ぶれんど"], ["ブレンド"]],
+        ["ブレンド", ["ブレンドコーヒー", "ブレンド珈琲", "ブレンド", "ぶれんど", "フレンドコーヒー", "フレンド"], ["ブレンド"]],
         ["アメリカン", ["アメリカンコーヒー", "アメリカン"], ["アメリカン"]],
+        ["コーヒー", ["コーヒー", "珈琲"], ["ブレンド", "アメリカン"]],
         ["エスプレッソ", ["エスプレッソコーヒー", "エスプレッソ"], ["エスプレッソ"]],
         ["ココア", ["ホットココア", "ココア"], ["ココア"]],
-        ["アイスティー", ["アイスティー", "アイスティ"], ["アイスティー"]],
+        ["アイスティー", ["アイスティー", "アイスティ", "アイシティー", "アイシティ"], ["アイスティー"]],
         ["豆乳ティー", ["豆乳ティー"], ["豆乳ティー"]],
         ["ティー", ["ホットティー", "ティー"], ["ティー"]],
         ["みかんジュース", ["温州みかんジュース", "みかんジュース", "オレンジジュース"], ["みかんジュース"]],
@@ -2042,7 +2050,7 @@
         ["チーズAサンド", ["チーズAサンド", "チーズエーサンド"], ["チーズAサンド"]],
         ["カマンBサンド", ["カマンBサンド", "カマンビーサンド"], ["カマンBサンド"]],
         ["Aサンド", ["Aサンド", "エーサンド"], ["Aサンド"]],
-        ["Bサンド", ["Bサンド", "ビーサンド"], ["Bサンド"]],
+        ["Bサンド", ["Bサンド", "ビーサンド", "ビーサンズ"], ["Bサンド"]],
         ["ローストビーフ", ["ローストビーフサンド", "ローストビーフ"], ["ローストビーフ"]],
         ["ロングジャーマン", ["ロングジャーマン"], ["ロングジャーマン"]],
         ["ジャーマン", ["ジャーマンドッグ", "ジャーマン"], ["ジャーマン"]],
@@ -2146,12 +2154,19 @@
          matching receipt number is the strongest signal; more
          matched items wins over age otherwise.
          Candidates: {id, reg, type, menu, number, teikyo}. */
-      function voiceMatchOrder(parsed, candidates) {
+      /* senki-voice-v3: only orders registered in the last
+         30 minutes can match. Field test 2027-01-02 matched
+         hours-old candidates kept in localStorage, producing
+         serving times up to 187 minutes. */
+      var VOICE_MATCH_WINDOW_MS = 30 * 60 * 1000;
+      function voiceMatchOrder(parsed, candidates, now) {
         if (!parsed || !candidates) return null;
+        var at = now || Date.now();
         var best = null;
         var bestScore = 0;
         candidates.forEach(function (c) {
           if (!c || c.teikyo) return;
+          if (!(c.reg > at - VOICE_MATCH_WINDOW_MS) || c.reg > at + 5 * 60 * 1000) return; /* senki-voice-v3 */
           if (parsed.inTo && c.type !== parsed.inTo) return;
           var itemScore = 0;
           parsed.items.forEach(function (item) {
@@ -2185,7 +2200,7 @@
       var voiceSeen = {};
       try {
         voiceSeen = JSON.parse(localStorage.getItem("senki-voice-seen-v1") || "{}") || {};
-        var voiceCutoff = Date.now() - 12 * 60 * 60 * 1000;
+        var voiceCutoff = Date.now() - 60 * 60 * 1000; /* senki-voice-v3: keep candidates 1h, match window 30min */
         Object.keys(voiceSeen).forEach(function (id) {
           if (!(Number(voiceSeen[id] && voiceSeen[id].reg) > voiceCutoff)) delete voiceSeen[id];
         });
@@ -2198,6 +2213,10 @@
       function voiceRememberOrders() {
         if (!voiceSeen) return; /* renderList may run before init */
         var changed = false;
+        var cutoff = Date.now() - 60 * 60 * 1000; /* senki-voice-v3 */
+        Object.keys(voiceSeen).forEach(function (id) {
+          if (!(Number(voiceSeen[id] && voiceSeen[id].reg) > cutoff)) { delete voiceSeen[id]; changed = true; }
+        });
         orders.forEach(function (o) {
           if (!o || !o.id || voiceSeen[o.id]) return;
           var reg = parseInt(String(o.id).split("-")[0], 10);
@@ -2261,7 +2280,7 @@
         }
         voiceRememberOrders();
         var candidates = Object.keys(voiceSeen).map(function (id) { return voiceSeen[id]; });
-        var order = voiceMatchOrder(parsed, candidates);
+        var order = voiceMatchOrder(parsed, candidates, now); /* senki-voice-v3 */
         if (!order) return false;
         voiceLastDetectAt = now;
         voiceLastDetectItems = parsed.items.slice();
