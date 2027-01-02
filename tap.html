@@ -2318,6 +2318,7 @@
          of a call-out already caught as an interim result. */
       function voiceHandleUtterance(text) {
         var now = Date.now();
+        aiMaybeTrigger(text, now); /* senki-ai-v1: v4判定と並行してAI判定へ */
         voiceRecent = voiceRecent.filter(function (r) { return now - r.at < 6000; });
         var parsed = voiceParse(text);
         if (!parsed && voiceRecent.length) {
@@ -2361,6 +2362,293 @@
           : (parsed.number ? parsed.number + "番" : "");
         voiceFlash("🎤 提供検知 " + voiceClock(now) + " " + label);
         return true;
+      }
+      /* senki-ai-v1 (2027-01-02 night): AI判定の併用。現行v4判定は
+         そのまま即時記録し、声かけらしい発話（キーワード入り）を
+         拾ったときだけ、前後8秒（5秒前〜3秒後）の音声を切り取って
+         Cloudflare Workers中継（senki-ai-relay）へ送り、Whisperの
+         文字起こしで再判定してv4の拾い漏れを補完する。AI・中継・
+         通信が落ちてもv4だけで検知は止まらない。送信失敗分は
+         IndexedDBに溜めて後送信（24時間で破棄）。
+         設定が空（中継URL・トークン未設定）なら何もしない＝
+         今まで通りの動作。設定はlocalStorage "senki-ai-v1" の
+         {url, token} か、下の既定値に埋め込む。
+         音声はメモリ上のリングバッファ（直近20秒）のみで、
+         録音ファイルは作らない。ベル音は検知しない。 */
+      var AI_RELAY_URL = "https://senki-ai-relay.yutokawasaki191011.workers.dev"; /* senki-ai-v1: 中継URL未定。決まったらここかlocalStorageへ */
+      var AI_RELAY_TOKEN = "04239efed7dfbe5c891dd9d0d530c2f1"; /* senki-ai-v1 */
+      var AI_DAILY_CAP = 300;
+      var AI_COOLDOWN_MS = 5000;
+      function aiConfig() {
+        var cfg = { url: AI_RELAY_URL, token: AI_RELAY_TOKEN };
+        try {
+          var saved = JSON.parse(localStorage.getItem("senki-ai-v1") || "null");
+          if (saved && saved.url) cfg.url = String(saved.url);
+          if (saved && saved.token) cfg.token = String(saved.token);
+        } catch (e) {}
+        return cfg;
+      }
+      function aiEnabled() {
+        var cfg = aiConfig();
+        return !autoDemoMode && !!cfg.url && !!cfg.token;
+      }
+      /* senki-ai-v1 pure:start — ハーネステスト対象の純関数 */
+      function aiShouldTrigger(text) {
+        var t = String(text || "").replace(/\s+/g, "");
+        if (!t) return false;
+        return VOICE_KEYWORDS.some(function (k) { return t.indexOf(k) >= 0; })
+          || VOICE_NUMBER_KEYWORDS.some(function (k) { return t.indexOf(k) >= 0; });
+      }
+      function aiDownsample(samples, fromRate, toRate) {
+        if (fromRate === toRate) return samples;
+        var ratio = fromRate / toRate;
+        var outLen = Math.floor(samples.length / ratio);
+        var out = new Float32Array(outLen);
+        for (var i = 0; i < outLen; i++) {
+          var pos = i * ratio;
+          var lo = Math.floor(pos);
+          var hi = Math.min(lo + 1, samples.length - 1);
+          out[i] = samples[lo] + (samples[hi] - samples[lo]) * (pos - lo);
+        }
+        return out;
+      }
+      function aiEncodeWav(samples, sampleRate) {
+        var bytes = 44 + samples.length * 2;
+        var buffer = new ArrayBuffer(bytes);
+        var view = new DataView(buffer);
+        function writeStr(off, s) {
+          for (var i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i));
+        }
+        writeStr(0, "RIFF");
+        view.setUint32(4, bytes - 8, true);
+        writeStr(8, "WAVE");
+        writeStr(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true); /* PCM */
+        view.setUint16(22, 1, true); /* mono */
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, "data");
+        view.setUint32(40, samples.length * 2, true);
+        for (var i = 0; i < samples.length; i++) {
+          var s = Math.max(-1, Math.min(1, samples[i]));
+          view.setInt16(44 + i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        }
+        return new Blob([buffer], { type: "audio/wav" });
+      }
+      /* chunks: [{start: 開始時刻ms, samples: Float32Array}]（時刻順）。
+         [fromMs, toMs] の範囲を1本のFloat32Arrayに切り取る。 */
+      function aiSlicePcm(chunks, sampleRate, fromMs, toMs) {
+        var total = Math.max(0, Math.round((toMs - fromMs) / 1000 * sampleRate));
+        var out = new Float32Array(total);
+        chunks.forEach(function (chunk) {
+          var chunkDurMs = chunk.samples.length / sampleRate * 1000;
+          var overlapFrom = Math.max(fromMs, chunk.start);
+          var overlapTo = Math.min(toMs, chunk.start + chunkDurMs);
+          if (overlapTo <= overlapFrom) return;
+          var srcFrom = Math.round((overlapFrom - chunk.start) / 1000 * sampleRate);
+          var dstFrom = Math.round((overlapFrom - fromMs) / 1000 * sampleRate);
+          var count = Math.min(
+            Math.round((overlapTo - overlapFrom) / 1000 * sampleRate),
+            chunk.samples.length - srcFrom,
+            total - dstFrom
+          );
+          for (var i = 0; i < count; i++) out[dstFrom + i] = chunk.samples[srcFrom + i];
+        });
+        return out;
+      }
+      /* senki-ai-v1 pure:end */
+
+      var aiStream = null;
+      var aiCtx = null;
+      var aiChunks = []; /* 直近20秒のPCMリングバッファ */
+      var aiLastTriggerAt = 0;
+      var aiFlushTimer = null;
+      function aiDailyCount(now) {
+        var today = new Date(now).toDateString();
+        try {
+          var saved = JSON.parse(localStorage.getItem("senki-ai-count-v1") || "null");
+          if (saved && saved.date === today) return saved.count || 0;
+        } catch (e) {}
+        return 0;
+      }
+      function aiBumpDailyCount(now) {
+        try {
+          localStorage.setItem("senki-ai-count-v1", JSON.stringify({
+            date: new Date(now).toDateString(), count: aiDailyCount(now) + 1
+          }));
+        } catch (e) {}
+      }
+      function aiMicStart() {
+        if (!aiEnabled() || aiStream || !navigator.mediaDevices
+            || !navigator.mediaDevices.getUserMedia) return;
+        navigator.mediaDevices.getUserMedia({ audio: {
+          echoCancellation: false, noiseSuppression: false, autoGainControl: true
+        } }).then(function (stream) {
+          if (!voiceShouldRun()) {
+            stream.getTracks().forEach(function (t) { t.stop(); });
+            return;
+          }
+          aiStream = stream;
+          var Ctx = window.AudioContext || window.webkitAudioContext;
+          aiCtx = new Ctx();
+          var source = aiCtx.createMediaStreamSource(stream);
+          var processor = aiCtx.createScriptProcessor(4096, 1, 1);
+          processor.onaudioprocess = function (event) {
+            var input = event.inputBuffer.getChannelData(0);
+            var durMs = input.length / aiCtx.sampleRate * 1000;
+            aiChunks.push({ start: Date.now() - durMs, samples: new Float32Array(input) });
+            var cutoff = Date.now() - 20000;
+            while (aiChunks.length && aiChunks[0].start < cutoff) aiChunks.shift();
+          };
+          source.connect(processor);
+          processor.connect(aiCtx.destination);
+          aiFlushQueue();
+        }).catch(function () { /* マイク不可でもv4は動く */ });
+      }
+      function aiMicStop() {
+        if (aiStream) aiStream.getTracks().forEach(function (t) { t.stop(); });
+        aiStream = null;
+        if (aiCtx) { try { aiCtx.close(); } catch (e) {} aiCtx = null; }
+        aiChunks = [];
+      }
+      function aiSyncState() {
+        if (voiceShouldRun() && aiEnabled()) {
+          aiMicStart();
+          if (!aiFlushTimer) aiFlushTimer = setInterval(aiFlushQueue, 60000);
+        } else {
+          aiMicStop();
+          if (aiFlushTimer) { clearInterval(aiFlushTimer); aiFlushTimer = null; }
+        }
+      }
+      /* 声かけらしい発話を拾ったら、前後8秒を切り取って送る。
+         v4判定の成否に関係なく呼ぶ（拾い漏れ補完が目的）。 */
+      function aiMaybeTrigger(text, now) {
+        if (!aiEnabled() || !aiStream || !aiCtx) return;
+        if (!aiShouldTrigger(text)) return;
+        if (now - aiLastTriggerAt < AI_COOLDOWN_MS) return;
+        if (aiDailyCount(now) >= AI_DAILY_CAP) return;
+        aiLastTriggerAt = now;
+        aiBumpDailyCount(now);
+        var triggerAt = now;
+        setTimeout(function () {
+          if (!aiCtx) return;
+          var pcm = aiSlicePcm(aiChunks, aiCtx.sampleRate, triggerAt - 5000, triggerAt + 3000);
+          var down = aiDownsample(pcm, aiCtx.sampleRate, 16000);
+          var item = {
+            id: "ai-" + triggerAt + "-" + Math.random().toString(36).slice(2, 8),
+            at: triggerAt,
+            blob: aiEncodeWav(down, 16000)
+          };
+          aiSend(item).then(function (sent) {
+            if (!sent) aiQueuePut(item);
+          });
+        }, 3100);
+      }
+      function aiSend(item) {
+        var cfg = aiConfig();
+        if (!cfg.url || !cfg.token) return Promise.resolve(false);
+        var controller = window.AbortController ? new AbortController() : null;
+        var timer = controller ? setTimeout(function () { controller.abort(); }, 20000) : null;
+        return fetch(cfg.url.replace(/\/$/, "") + "/transcribe", {
+          method: "POST",
+          headers: {
+            "Authorization": "Bearer " + cfg.token,
+            "Content-Type": "audio/wav",
+            "X-Senki-Id": item.id,
+            "X-Senki-At": String(item.at)
+          },
+          body: item.blob,
+          signal: controller ? controller.signal : undefined
+        }).then(function (res) {
+          if (timer) clearTimeout(timer);
+          if (!res.ok) return false;
+          return res.json().then(function (data) {
+            aiHandleResult(item.at, data && data.text);
+            return true;
+          });
+        }).catch(function () {
+          if (timer) clearTimeout(timer);
+          return false;
+        });
+      }
+      /* AI文字起こしで再判定。v4が記録済みの注文は触らない
+         （voiceMatchOrderが提供済みを除外する）。補完できた分だけ
+         teikyoを記録し、aiTextを残す。 */
+      function aiHandleResult(triggerAt, text) {
+        var clean = String(text || "").trim();
+        if (!clean || autoDemoMode) return;
+        var parsed = voiceParse(clean);
+        var order = null;
+        if (parsed) {
+          voiceRememberOrders();
+          var candidates = Object.keys(voiceSeen).map(function (id) { return voiceSeen[id]; });
+          order = voiceMatchOrder(parsed, candidates, triggerAt);
+        }
+        fetch(SYNC_DB + "/rooms/" + room + "voicelog/" + triggerAt + ".json",
+          { method: "PUT", body: JSON.stringify({
+            at: triggerAt, text: clean, detected: !!order, ai: true
+          }) }).catch(function () {});
+        if (!order) return;
+        order.teikyo = triggerAt;
+        saveVoiceSeen();
+        fetch(SYNC_DB + "/rooms/" + room + "stats/" + encodeURIComponent(order.id) + ".json",
+          { method: "PATCH", body: JSON.stringify({
+            teikyo: triggerAt,
+            teikyoDur: Math.max(0, triggerAt - order.done),
+            teikyoFromDone: true,
+            doneAt: order.done,
+            voiceText: clean,
+            aiText: clean,
+            aiDetected: true
+          }) }).catch(function () {});
+        var label = parsed.items.length
+          ? parsed.items.join("・")
+          : (parsed.number ? parsed.number + "番" : "");
+        voiceFlash("🎤 提供検知（AI） " + voiceClock(triggerAt) + " " + label);
+      }
+      /* 送信失敗分のキュー（IndexedDB、24時間で破棄）。 */
+      function aiQueueDb() {
+        return new Promise(function (resolve, reject) {
+          if (!window.indexedDB) { reject(new Error("no-idb")); return; }
+          var req = indexedDB.open("senki-ai-v1", 1);
+          req.onupgradeneeded = function () {
+            req.result.createObjectStore("queue", { keyPath: "id" });
+          };
+          req.onsuccess = function () { resolve(req.result); };
+          req.onerror = function () { reject(req.error); };
+        });
+      }
+      function aiQueuePut(item) {
+        aiQueueDb().then(function (db) {
+          db.transaction("queue", "readwrite").objectStore("queue").put(item);
+        }).catch(function () {});
+      }
+      function aiFlushQueue() {
+        if (!aiEnabled()) return;
+        aiQueueDb().then(function (db) {
+          var store = db.transaction("queue", "readwrite").objectStore("queue");
+          var req = store.getAll();
+          req.onsuccess = function () {
+            var cutoff = Date.now() - 24 * 60 * 60 * 1000;
+            (req.result || []).forEach(function (item) {
+              if (item.at < cutoff) {
+                db.transaction("queue", "readwrite").objectStore("queue").delete(item.id);
+                return;
+              }
+              aiSend(item).then(function (sent) {
+                if (sent) {
+                  db.transaction("queue", "readwrite").objectStore("queue").delete(item.id);
+                }
+              });
+            });
+          };
+        }).catch(function () {});
+      }
+      if (window.addEventListener) {
+        window.addEventListener("online", aiFlushQueue); /* senki-ai-v1 */
       }
       function renderVoiceToggle() {
         var btn = $("voice-toggle");
@@ -2429,6 +2717,7 @@
       function voiceSyncState() {
         if (voiceShouldRun()) voiceStart();
         else voiceStop();
+        aiSyncState(); /* senki-ai-v1 */
         renderVoiceToggle();
       }
       $("voice-toggle").addEventListener("click", function () {
