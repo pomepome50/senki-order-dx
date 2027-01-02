@@ -2010,7 +2010,15 @@
          to orders registered within 30 minutes, candidate
          retention cut from 12h to 1h, and misheard aliases from
          the field log added (アイシティ=アイスティー,
-         フレンド=ブレンド, ロイヤル, generic コーヒー, etc.). */
+         フレンド=ブレンド, ロイヤル, generic コーヒー, etc.).
+         senki-voice-v4 (2027-01-02 night): serving time is
+         measured from 伝票出力済 (✓完了) to the call-out, not
+         from registration. Only printed orders are candidates
+         (done = printedRev), kept 30 minutes after completion,
+         and matching scores IN/TO, item overlap and spoken
+         sizes (R/L) against the printed order's contents.
+         「◯番お願いします」「押してください」 also count
+         (number required). Bell sounds are not detected. */
       var VOICE_ITEMS = [
         /* [canonical name, spoken aliases, menu-text aliases] */
         ["プレミアムアイスラテ", ["プレミアムアイスラテ", "プレミアムアイスカフェラテ"], ["プレミアムアイスラテ"]],
@@ -2085,6 +2093,10 @@
          Any one of these plus an item name (or a receipt number)
          counts; item names alone (kitchen chatter) never do. */
       var VOICE_KEYWORDS = ["お客様", "お客さま", "お待ち", "お持ち帰り", "ご注文", "お待たせ"];
+      /* senki-voice-v4: 「◯番お願いします」「押してください」
+         count only together with a receipt number — alone they
+         are too common in kitchen chatter. */
+      var VOICE_NUMBER_KEYWORDS = ["お願いします", "押してください", "お押しください"];
       /* Receipt number in a call-out: 「3番のお客様」「三番でお待ち」
          「３番のお客様」. Order numbers run 1-15. */
       function voiceParseNumber(t) {
@@ -2110,11 +2122,13 @@
       function voiceParse(text) {
         var t = String(text || "").replace(/\s+/g, "");
         var hasKeyword = VOICE_KEYWORDS.some(function (k) { return t.indexOf(k) >= 0; });
-        if (!hasKeyword) return null;
+        var hasNumberKeyword = VOICE_NUMBER_KEYWORDS.some(function (k) { return t.indexOf(k) >= 0; }); /* senki-voice-v4 */
+        if (!hasKeyword && !hasNumberKeyword) return null;
         var inTo = null;
         if (t.indexOf("テイクアウト") >= 0 || t.indexOf("持ち帰り") >= 0 || t.indexOf("お持ち帰り") >= 0) inTo = "TO";
         else if (t.indexOf("店内") >= 0) inTo = "IN";
         var number = voiceParseNumber(t);
+        if (!hasKeyword && !number) return null; /* senki-voice-v4 */
         var rest = t;
         var items = [];
         VOICE_ITEMS.forEach(function (entry) {
@@ -2128,7 +2142,14 @@
           }
         });
         if (!items.length && !number) return null;
-        return { inTo: inTo, items: items, number: number, text: String(text || "") };
+        /* senki-voice-v4: spoken sizes, in spoken order. */
+        var sizes = [];
+        var sizeRe = /(レギュラー|アール|ラージ|エル)(サイズ)?/g;
+        var sm;
+        while ((sm = sizeRe.exec(t)) !== null) {
+          sizes.push(sm[1] === "レギュラー" || sm[1] === "アール" ? "R" : "L");
+        }
+        return { inTo: inTo, items: items, number: number, sizes: sizes, text: String(text || "") };
       }
       function voiceMenuHas(menu, canonical) {
         /* Strip longer item names first so ラテ does not match an
@@ -2149,15 +2170,26 @@
         var m = String((c && c.id) || "").match(/-(\d{1,2})(?:-|$)/);
         return m ? parseInt(m[1], 10) : null;
       }
-      /* Pick the oldest not-yet-served candidate matching IN/TO (when
-         spoken) and the spoken item(s) and/or receipt number. A
-         matching receipt number is the strongest signal; more
-         matched items wins over age otherwise.
-         Candidates: {id, reg, type, menu, number, teikyo}. */
-      /* senki-voice-v3: only orders registered in the last
-         30 minutes can match. Field test 2027-01-02 matched
-         hours-old candidates kept in localStorage, producing
-         serving times up to 187 minutes. */
+      /* senki-voice-v4: sizes written in the menu text
+         (lines look like "R・ホット ラテ" / "L・アイス"). */
+      function voiceMenuSizes(menu) {
+        var sizes = [];
+        String(menu || "").split("\n").forEach(function (line) {
+          var m = line.match(/^\s*([RL])・/);
+          if (m) sizes.push(m[1]);
+        });
+        return sizes;
+      }
+      /* senki-voice-v4: serving time runs from 伝票出力済
+         (✓完了) to the call-out. Only printed orders are
+         candidates, matched within 30 minutes of completion,
+         scoring IN/TO, item overlap and spoken sizes against
+         the printed order's contents — e.g. a printed TO order
+         of アイスR + ラテL should win the call-out
+         「お持ち帰りでレギュラーサイズのアイスコーヒーと
+         ラージサイズのホットカフェラテのお客様」.
+         A matching receipt number is the strongest signal.
+         Candidates: {id, reg, done, type, menu, number, teikyo}. */
       var VOICE_MATCH_WINDOW_MS = 30 * 60 * 1000;
       function voiceMatchOrder(parsed, candidates, now) {
         if (!parsed || !candidates) return null;
@@ -2166,7 +2198,9 @@
         var bestScore = 0;
         candidates.forEach(function (c) {
           if (!c || c.teikyo) return;
-          if (!(c.reg > at - VOICE_MATCH_WINDOW_MS) || c.reg > at + 5 * 60 * 1000) return; /* senki-voice-v3 */
+          /* senki-voice-v4: printed (done) orders only, within
+             30 minutes of completion. Small clock skew allowed. */
+          if (!(c.done > at - VOICE_MATCH_WINDOW_MS) || c.done > at + 60 * 1000) return;
           if (parsed.inTo && c.type !== parsed.inTo) return;
           var itemScore = 0;
           parsed.items.forEach(function (item) {
@@ -2175,14 +2209,23 @@
           var numberHit = !!(parsed.number && voiceCandidateNumber(c) === parsed.number);
           if (parsed.number && !numberHit && !itemScore) return;
           if (!parsed.number && !itemScore) return;
-          /* Number + item agree > number only > item only. A number
-             hit whose items do not match at all still counts when
-             items were spoken (misheard item), but ranks below an
-             item match on another order. */
-          var score = numberHit
-            ? (itemScore ? 100 + itemScore : (parsed.items.length ? 40 : 90))
-            : itemScore;
-          if (score > bestScore || (score === bestScore && best && c.reg < best.reg)) {
+          /* Spoken sizes vs menu sizes, multiset overlap. */
+          var sizeScore = 0;
+          if (parsed.sizes && parsed.sizes.length) {
+            var pool = voiceMenuSizes(c.menu);
+            parsed.sizes.forEach(function (sz) {
+              var i = pool.indexOf(sz);
+              if (i >= 0) { sizeScore++; pool.splice(i, 1); }
+            });
+          }
+          /* Number + item agree > number only > item only.
+             Item overlap and size agreement break ties between
+             orders sharing one spoken item. */
+          var score = (numberHit ? 100 : 0)
+            + itemScore * 10 + sizeScore * 3
+            + (parsed.inTo ? 1 : 0);
+          if (!numberHit && parsed.number && parsed.items.length) score -= 50;
+          if (score > bestScore || (score === bestScore && best && c.done < best.done)) {
             best = c;
             bestScore = score;
           }
@@ -2200,29 +2243,42 @@
       var voiceSeen = {};
       try {
         voiceSeen = JSON.parse(localStorage.getItem("senki-voice-seen-v1") || "{}") || {};
-        var voiceCutoff = Date.now() - 60 * 60 * 1000; /* senki-voice-v3: keep candidates 1h, match window 30min */
+        var voiceCutoff = Date.now() - VOICE_MATCH_WINDOW_MS; /* senki-voice-v4: printed candidates kept 30min after completion; pre-v4 candidates without done are dropped */
         Object.keys(voiceSeen).forEach(function (id) {
-          if (!(Number(voiceSeen[id] && voiceSeen[id].reg) > voiceCutoff)) delete voiceSeen[id];
+          if (!(Number(voiceSeen[id] && voiceSeen[id].done) > voiceCutoff)) delete voiceSeen[id];
         });
       } catch (e) { voiceSeen = {}; }
       function saveVoiceSeen() {
         try { localStorage.setItem("senki-voice-seen-v1", JSON.stringify(voiceSeen)); } catch (e) {}
       }
-      /* Remember every order this tablet sees, so serving detection
-         can still match orders already ✓完了 and removed. */
+      /* senki-voice-v4: remember printed (✓完了 / 伝票出力済)
+         orders this tablet sees, with their completion time
+         (printedRev), so the call-out can be matched against
+         the printed contents even after the order leaves the
+         list. Unprinted orders are never candidates; an order
+         sent back with 戻す stops being one. */
       function voiceRememberOrders() {
         if (!voiceSeen) return; /* renderList may run before init */
         var changed = false;
-        var cutoff = Date.now() - 60 * 60 * 1000; /* senki-voice-v3 */
+        var cutoff = Date.now() - VOICE_MATCH_WINDOW_MS; /* senki-voice-v4 */
         Object.keys(voiceSeen).forEach(function (id) {
-          if (!(Number(voiceSeen[id] && voiceSeen[id].reg) > cutoff)) { delete voiceSeen[id]; changed = true; }
+          if (!(Number(voiceSeen[id] && voiceSeen[id].done) > cutoff)) { delete voiceSeen[id]; changed = true; }
         });
         orders.forEach(function (o) {
-          if (!o || !o.id || voiceSeen[o.id]) return;
+          if (!o || !o.id) return;
+          var existing = voiceSeen[o.id];
+          if (!o.printed) {
+            if (existing && !existing.teikyo) { delete voiceSeen[o.id]; changed = true; }
+            return;
+          }
           var reg = parseInt(String(o.id).split("-")[0], 10);
-          if (!(reg > 1000000000000)) return;
-          voiceSeen[o.id] = { id: o.id, reg: reg, type: o.type, menu: String(o.menu || ""), number: o.number || null, teikyo: 0 }; /* senki-voice-v2 */
-          changed = true;
+          var done = Math.floor(Number(o.printedRev)) || 0;
+          if (!(done > 1000000000000)) done = existing && existing.done ? existing.done : Date.now();
+          if (existing && existing.teikyo) return; /* already served */
+          if (!existing || existing.done !== done || existing.menu !== String(o.menu || "") || existing.type !== o.type) {
+            voiceSeen[o.id] = { id: o.id, reg: reg, done: done, type: o.type, menu: String(o.menu || ""), number: o.number || null, teikyo: existing ? existing.teikyo : 0 }; /* senki-voice-v4 */
+            changed = true;
+          }
         });
         if (changed) saveVoiceSeen();
       }
@@ -2280,7 +2336,7 @@
         }
         voiceRememberOrders();
         var candidates = Object.keys(voiceSeen).map(function (id) { return voiceSeen[id]; });
-        var order = voiceMatchOrder(parsed, candidates, now); /* senki-voice-v3 */
+        var order = voiceMatchOrder(parsed, candidates, now); /* senki-voice-v4 */
         if (!order) return false;
         voiceLastDetectAt = now;
         voiceLastDetectItems = parsed.items.slice();
@@ -2291,7 +2347,12 @@
           fetch(SYNC_DB + "/rooms/" + room + "stats/" + encodeURIComponent(order.id) + ".json",
             { method: "PATCH", body: JSON.stringify({
               teikyo: now,
-              teikyoDur: now - order.reg,
+              /* senki-voice-v4: from 伝票出力済 (done), not from
+                 registration. teikyoFromDone distinguishes these
+                 from pre-v4 registration-based teikyoDur values. */
+              teikyoDur: Math.max(0, now - order.done),
+              teikyoFromDone: true,
+              doneAt: order.done,
               voiceText: parsed.text
             }) }).catch(function () {});
         }
