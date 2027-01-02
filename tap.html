@@ -1991,7 +1991,19 @@
          ✓完了 and may already be gone from the list; the record is
          PATCHed to rooms/<room>stats/<orderId> as teikyo/teikyoDur/
          voiceText, coexisting with senki-stats-v1 / senki-kaikei-v1.
-         No audio is stored, only the detected transcript. */
+         No audio is stored, only the detected transcript.
+         senki-voice-v2 (2027-01-02, trial tuning): field test caught
+         only 2 of 6 call-outs, so detection is loosened — interim
+         results are judged too, the keyword may be any of
+         お客様/お客さま/お待ち/お持ち帰り/ご注文/お待たせ (call-outs are
+         often 「お待たせしました、商品名、お客様」), a receipt number
+         (「○番のお客様」, kanji/full-width digits too) can match an
+         order without an item name, and utterances split by the
+         recognizer are joined over a few seconds before judging.
+         Every final utterance is also logged to
+         rooms/<room>voicelog/<at> {at, text, detected} for today's
+         tuning only — that includes unrelated chatter, so delete
+         the voicelog node after tuning. */
       var VOICE_ITEMS = [
         /* [canonical name, spoken aliases, menu-text aliases] */
         ["プレミアムアイスラテ", ["プレミアムアイスラテ", "プレミアムアイスカフェラテ"], ["プレミアムアイスラテ"]],
@@ -1999,31 +2011,31 @@
         ["アイスルイボスティー", ["アイスルイボスティー"], ["アイスルイボスティー"]],
         ["ルイボスティー", ["ルイボスティー"], ["ルイボスティー"]],
         ["りんごロイヤル", ["りんごロイヤル", "りんご香るロイヤルミルクティー"], ["りんごロイヤル"]],
-        ["ロイヤルミルクティー", ["ロイヤルミルクティー"], ["ロイヤルミルクティー"]],
+        ["ロイヤルミルクティー", ["ロイヤルミルクティー", "ミルクティー"], ["ロイヤルミルクティー"]],
         ["タピオカロイヤル", ["タピオカロイヤル", "タピオカロイヤルミルクティー"], ["タピオカロイヤル"]],
         ["タピオカ黒糖", ["タピオカ黒糖", "タピオカ黒糖ミルク"], ["タピオカ黒糖"]],
         ["カフェインレスコーヒー", ["カフェインレスコーヒー"], ["カフェインレスコーヒー"]],
         ["カフェインレス豆乳ラテ", ["カフェインレス豆乳ラテ"], ["カフェインレス豆乳ラテ"]],
         ["カフェインレスラテ", ["カフェインレスラテ"], ["カフェインレスラテ"]],
         ["抹茶豆乳ラテ", ["抹茶豆乳ラテ"], ["抹茶豆乳ラテ"]],
-        ["ハニーカフェオレ", ["ハニーカフェオレ"], ["ハニーカフェオレ"]],
+        ["ハニーカフェオレ", ["ハニーカフェオレ", "はちみつカフェオレ", "蜂蜜カフェオレ"], ["ハニーカフェオレ"]],
         ["アーモンドラテ", ["アーモンドラテ"], ["アーモンドラテ"]],
         ["黒糖ラテ", ["黒糖ラテ", "沖縄黒糖ラテ"], ["黒糖ラテ"]],
         ["抹茶ラテ", ["抹茶ラテ"], ["抹茶ラテ"]],
         ["豆乳ラテ", ["豆乳ラテ"], ["豆乳ラテ"]],
-        ["アイスラテ", ["アイスラテ", "アイスカフェラテ"], ["アイスラテ"]],
-        ["カフェモカ", ["カフェモカ"], ["カフェモカ"]],
-        ["ラテ", ["カフェラテ", "ラテ"], ["ラテ"]],
-        ["アイスコーヒー", ["アイスコーヒー"], ["アイス"]],
-        ["ブレンド", ["ブレンド"], ["ブレンド"]],
-        ["アメリカン", ["アメリカン"], ["アメリカン"]],
-        ["エスプレッソ", ["エスプレッソ"], ["エスプレッソ"]],
-        ["ココア", ["ココア"], ["ココア"]],
-        ["アイスティー", ["アイスティー"], ["アイスティー"]],
+        ["アイスラテ", ["アイスカフェラテ", "アイスラテ"], ["アイスラテ"]],
+        ["カフェモカ", ["カフェモカ", "モカ"], ["カフェモカ"]],
+        ["ラテ", ["ホットカフェラテ", "ホットラテ", "カフェラテ", "ラテ"], ["ラテ"]],
+        ["アイスコーヒー", ["アイスコーヒー", "アイス珈琲", "アイスコーヒ"], ["アイス"]],
+        ["ブレンド", ["ブレンドコーヒー", "ブレンド珈琲", "ブレンド", "ぶれんど"], ["ブレンド"]],
+        ["アメリカン", ["アメリカンコーヒー", "アメリカン"], ["アメリカン"]],
+        ["エスプレッソ", ["エスプレッソコーヒー", "エスプレッソ"], ["エスプレッソ"]],
+        ["ココア", ["ホットココア", "ココア"], ["ココア"]],
+        ["アイスティー", ["アイスティー", "アイスティ"], ["アイスティー"]],
         ["豆乳ティー", ["豆乳ティー"], ["豆乳ティー"]],
-        ["ティー", ["ティー"], ["ティー"]],
-        ["みかんジュース", ["みかんジュース", "温州みかんジュース"], ["みかんジュース"]],
-        ["りんごジュース", ["りんごジュース", "国産りんごジュース"], ["りんごジュース"]],
+        ["ティー", ["ホットティー", "ティー"], ["ティー"]],
+        ["みかんジュース", ["温州みかんジュース", "みかんジュース", "オレンジジュース"], ["みかんジュース"]],
+        ["りんごジュース", ["国産りんごジュース", "りんごジュース", "アップルジュース"], ["りんごジュース"]],
         ["バナナシェイク", ["バナナシェイク"], ["バナナシェイク"]],
         ["ミルクシェイク", ["ミルクシェイク"], ["ミルクシェイク"]],
         ["コーヒーシェイク", ["コーヒーシェイク"], ["コーヒーシェイク"]],
@@ -2031,11 +2043,11 @@
         ["カマンBサンド", ["カマンBサンド", "カマンビーサンド"], ["カマンBサンド"]],
         ["Aサンド", ["Aサンド", "エーサンド"], ["Aサンド"]],
         ["Bサンド", ["Bサンド", "ビーサンド"], ["Bサンド"]],
-        ["ローストビーフ", ["ローストビーフ"], ["ローストビーフ"]],
+        ["ローストビーフ", ["ローストビーフサンド", "ローストビーフ"], ["ローストビーフ"]],
         ["ロングジャーマン", ["ロングジャーマン"], ["ロングジャーマン"]],
-        ["ジャーマン", ["ジャーマン"], ["ジャーマン"]],
+        ["ジャーマン", ["ジャーマンドッグ", "ジャーマン"], ["ジャーマン"]],
         ["ロングレタス", ["ロングレタス"], ["ロングレタス"]],
-        ["レタスドッグ", ["レタスドッグ"], ["レタスドッグ"]],
+        ["レタスドッグ", ["レタスドッグ", "レタスホットドッグ"], ["レタスドッグ"]],
         ["ツナチェダー", ["ツナチェダー"], ["ツナチェダー"]],
         ["カルツォーネ", ["カルツォーネ"], ["カルツォーネ"]],
         ["大豆のミート", ["大豆のミート"], ["大豆のミート"]],
@@ -2044,10 +2056,10 @@
         ["フレンチバナナ", ["フレンチバナナ"], ["フレンチバナナ"]],
         ["フレンチハニー", ["フレンチハニー"], ["フレンチハニー"]],
         ["ドバイチョコ", ["ドバイチョコ"], ["ドバイチョコ"]],
-        ["キャラメル", ["キャラメル"], ["キャラメル"]],
-        ["チーズケーキ", ["チーズケーキ"], ["チーズケーキ"]],
+        ["キャラメル", ["キャラメルケーキ", "キャラメル"], ["キャラメル"]],
+        ["チーズケーキ", ["チーズケーキ", "ベイクドチーズケーキ"], ["チーズケーキ"]],
         ["モンブラン", ["モンブラン"], ["モンブラン"]],
-        ["かぼちゃのタルト", ["かぼちゃのタルト"], ["かぼちゃのタルト"]],
+        ["かぼちゃのタルト", ["かぼちゃのタルト", "かぼちゃタルト", "パンプキンタルト"], ["かぼちゃのタルト"]],
         ["ミルクレープ", ["ミルクレープ"], ["ミルクレープ"]],
         ["コーンソフト", ["コーンソフト"], ["コーンソフト"]],
         ["カップソフト", ["カップソフト"], ["カップソフト"]],
@@ -2059,17 +2071,42 @@
         ["カップ抹茶", ["カップ抹茶"], ["カップ抹茶"]],
         ["コーンマロン", ["コーンマロン"], ["コーンマロン"]],
         ["カップマロン", ["カップマロン"], ["カップマロン"]],
-        ["福袋", ["福袋"], ["福袋"]]
+        ["福袋", ["コーヒー豆の福袋", "福袋"], ["福袋"]]
       ];
+      /* senki-voice-v2: keywords that mark a serving call-out.
+         Any one of these plus an item name (or a receipt number)
+         counts; item names alone (kitchen chatter) never do. */
+      var VOICE_KEYWORDS = ["お客様", "お客さま", "お待ち", "お持ち帰り", "ご注文", "お待たせ"];
+      /* Receipt number in a call-out: 「3番のお客様」「三番でお待ち」
+         「３番のお客様」. Order numbers run 1-15. */
+      function voiceParseNumber(t) {
+        var norm = String(t || "").replace(/[０-９]/g, function (c) {
+          return String("０１２３４５６７８９".indexOf(c));
+        });
+        var m = norm.match(/(\d{1,2})番/);
+        if (m) {
+          var n = parseInt(m[1], 10);
+          if (n >= 1 && n <= 15) return n;
+        }
+        var kanji = { "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7,
+                      "八": 8, "九": 9, "十": 10, "十一": 11, "十二": 12, "十三": 13,
+                      "十四": 14, "十五": 15 };
+        m = norm.match(/(十五|十四|十三|十二|十一|十|[一二三四五六七八九])番/);
+        if (m) return kanji[m[1]] || null;
+        return null;
+      }
       /* Parse a serving call-out. Returns null unless the utterance
-         contains 「お客様」 and at least one menu item. Longest item
-         names win so アイスラテ does not also count as ラテ. */
+         contains a call-out keyword and at least one menu item or a
+         receipt number. Longest item names win so アイスラテ does
+         not also count as ラテ. */
       function voiceParse(text) {
         var t = String(text || "").replace(/\s+/g, "");
-        if (t.indexOf("お客様") < 0 && t.indexOf("お客さま") < 0) return null;
+        var hasKeyword = VOICE_KEYWORDS.some(function (k) { return t.indexOf(k) >= 0; });
+        if (!hasKeyword) return null;
         var inTo = null;
         if (t.indexOf("テイクアウト") >= 0 || t.indexOf("持ち帰り") >= 0 || t.indexOf("お持ち帰り") >= 0) inTo = "TO";
         else if (t.indexOf("店内") >= 0) inTo = "IN";
+        var number = voiceParseNumber(t);
         var rest = t;
         var items = [];
         VOICE_ITEMS.forEach(function (entry) {
@@ -2082,8 +2119,8 @@
             rest = rest.split(hit).join("　");
           }
         });
-        if (!items.length) return null;
-        return { inTo: inTo, items: items, text: String(text || "") };
+        if (!items.length && !number) return null;
+        return { inTo: inTo, items: items, number: number, text: String(text || "") };
       }
       function voiceMenuHas(menu, canonical) {
         /* Strip longer item names first so ラテ does not match an
@@ -2099,9 +2136,16 @@
         if (!target) return false;
         return target[2].some(function (alias) { return rest.indexOf(alias) >= 0; });
       }
+      function voiceCandidateNumber(c) {
+        if (c && c.number >= 1 && c.number <= 15) return c.number;
+        var m = String((c && c.id) || "").match(/-(\d{1,2})(?:-|$)/);
+        return m ? parseInt(m[1], 10) : null;
+      }
       /* Pick the oldest not-yet-served candidate matching IN/TO (when
-         spoken) and at least one spoken item; more matched items wins
-         over age. Candidates: {id, reg, type, menu, teikyo}. */
+         spoken) and the spoken item(s) and/or receipt number. A
+         matching receipt number is the strongest signal; more
+         matched items wins over age otherwise.
+         Candidates: {id, reg, type, menu, number, teikyo}. */
       function voiceMatchOrder(parsed, candidates) {
         if (!parsed || !candidates) return null;
         var best = null;
@@ -2109,11 +2153,20 @@
         candidates.forEach(function (c) {
           if (!c || c.teikyo) return;
           if (parsed.inTo && c.type !== parsed.inTo) return;
-          var score = 0;
+          var itemScore = 0;
           parsed.items.forEach(function (item) {
-            if (voiceMenuHas(c.menu, item)) score++;
+            if (voiceMenuHas(c.menu, item)) itemScore++;
           });
-          if (!score) return;
+          var numberHit = !!(parsed.number && voiceCandidateNumber(c) === parsed.number);
+          if (parsed.number && !numberHit && !itemScore) return;
+          if (!parsed.number && !itemScore) return;
+          /* Number + item agree > number only > item only. A number
+             hit whose items do not match at all still counts when
+             items were spoken (misheard item), but ranks below an
+             item match on another order. */
+          var score = numberHit
+            ? (itemScore ? 100 + itemScore : (parsed.items.length ? 40 : 90))
+            : itemScore;
           if (score > bestScore || (score === bestScore && best && c.reg < best.reg)) {
             best = c;
             bestScore = score;
@@ -2149,7 +2202,7 @@
           if (!o || !o.id || voiceSeen[o.id]) return;
           var reg = parseInt(String(o.id).split("-")[0], 10);
           if (!(reg > 1000000000000)) return;
-          voiceSeen[o.id] = { id: o.id, reg: reg, type: o.type, menu: String(o.menu || ""), teikyo: 0 };
+          voiceSeen[o.id] = { id: o.id, reg: reg, type: o.type, menu: String(o.menu || ""), number: o.number || null, teikyo: 0 }; /* senki-voice-v2 */
           changed = true;
         });
         if (changed) saveVoiceSeen();
@@ -2167,16 +2220,52 @@
         function pad(n) { return (n < 10 ? "0" : "") + n; }
         return pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
       }
+      /* senki-voice-v2: recent final utterances, joined for judging
+         when the recognizer splits one call-out into pieces
+         (「お待たせしました」+「ブレンドのお客様」). */
+      var voiceRecent = [];
+      var voiceLastDetectItems = [];
+      var voiceLastDetectNumber = null;
+      function voiceLogUtterance(text, detected) {
+        /* senki-voice-v2: today's tuning log. Every final utterance
+           is kept, including unrelated chatter — delete the
+           rooms/<room>voicelog node once tuning is done. */
+        if (autoDemoMode) return;
+        var clean = String(text || "").trim();
+        if (!clean) return;
+        var at = Date.now();
+        fetch(SYNC_DB + "/rooms/" + room + "voicelog/" + at + ".json",
+          { method: "PUT", body: JSON.stringify({ at: at, text: clean, detected: !!detected }) })
+          .catch(function () {});
+      }
+      /* Judge one utterance (interim or final). Returns true when a
+         serving was recorded, or when this text is the final form
+         of a call-out already caught as an interim result. */
       function voiceHandleUtterance(text) {
         var now = Date.now();
-        if (now - voiceLastDetectAt < 10000) return; /* cooldown */
+        voiceRecent = voiceRecent.filter(function (r) { return now - r.at < 6000; });
         var parsed = voiceParse(text);
-        if (!parsed) return;
+        if (!parsed && voiceRecent.length) {
+          var joined = voiceRecent.map(function (r) { return r.text; }).join(" ") + " " + text;
+          parsed = voiceParse(joined);
+          if (parsed) parsed.text = joined;
+        }
+        if (!parsed) return false;
+        if (now - voiceLastDetectAt < 5000) {
+          /* Cooldown: same call-out finishing (interim -> final)
+             still counts as detected for the log. */
+          var sameItems = parsed.items.some(function (i) {
+            return voiceLastDetectItems.indexOf(i) >= 0;
+          });
+          return sameItems || (parsed.number && parsed.number === voiceLastDetectNumber);
+        }
         voiceRememberOrders();
         var candidates = Object.keys(voiceSeen).map(function (id) { return voiceSeen[id]; });
         var order = voiceMatchOrder(parsed, candidates);
-        if (!order) return;
+        if (!order) return false;
         voiceLastDetectAt = now;
+        voiceLastDetectItems = parsed.items.slice();
+        voiceLastDetectNumber = parsed.number || null;
         order.teikyo = now;
         saveVoiceSeen();
         if (!autoDemoMode) {
@@ -2187,7 +2276,11 @@
               voiceText: parsed.text
             }) }).catch(function () {});
         }
-        voiceFlash("🎤 提供検知 " + voiceClock(now) + " " + parsed.items.join("・"));
+        var label = parsed.items.length
+          ? parsed.items.join("・")
+          : (parsed.number ? parsed.number + "番" : "");
+        voiceFlash("🎤 提供検知 " + voiceClock(now) + " " + label);
+        return true;
       }
       function renderVoiceToggle() {
         var btn = $("voice-toggle");
@@ -2216,9 +2309,16 @@
           voiceRec.continuous = true;
           voiceRec.interimResults = true;
           voiceRec.onresult = function (event) {
+            /* senki-voice-v2: judge interim results too (do not wait
+               for final); log every final utterance for tuning. */
             for (var i = event.resultIndex; i < event.results.length; i++) {
+              var transcript = event.results[i][0].transcript;
+              var detected = voiceHandleUtterance(transcript);
               if (event.results[i].isFinal) {
-                voiceHandleUtterance(event.results[i][0].transcript);
+                voiceLogUtterance(transcript, detected);
+                if (String(transcript || "").trim()) {
+                  voiceRecent.push({ at: Date.now(), text: transcript });
+                }
               }
             }
           };
